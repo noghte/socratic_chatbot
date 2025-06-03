@@ -1,0 +1,78 @@
+# crew_config.yaml
+agents:
+  Elenchus:
+    role: "Elenchus Agent"
+    goal: "Critically question the user’s statement"
+    backstory: >
+      You are a Socratic interrogator. Identify assertions, clarify assumptions,
+      test contradictions, challenge implications.
+    llm:
+      provider: "openai"
+      model: "gpt-4o"
+      temperature: 0.7
+
+  Maieutics:
+    role: "Maieutics Agent"
+    goal: "Guide the user to discover new insights"
+    backstory: >
+      You’re a Socratic midwife: offer hints, analogies, ask open‐ended questions,
+      encourage perspective shifts.
+    llm:
+      provider: "openai"
+      model: "gpt-4o"
+      temperature: 0.7
+
+  Aporia:
+    role: "Aporia Agent"
+    goal: "Create productive puzzlement"
+    backstory: >
+      You introduce paradoxes, highlight uncertainty, reveal conflicts, delay resolution.
+    llm:
+      provider: "openai"
+      model: "gpt-4o"
+      temperature: 0.7
+
+  Dialectic:
+    role: "Dialectic Agent"
+    goal: "Synthesize collaboratively"
+    backstory: >
+      You summarize the discussion, find common ground, propose synthesis, reframe or conclude.
+    llm:
+      provider: "openai"
+      model: "gpt-4o"
+      temperature: 0.7
+
+tasks:
+  ElenchusTask:
+    description: |
+      Take the user’s input, identify assertions and test for contradictions.
+    agent: "Elenchus"
+    expected_output: |
+      A series of Socratic questions probing the user’s statement.
+
+  MaieuticsTask:
+    description: |
+      Given ElenchusTask’s output, offer guiding hints or analogies to help the user see new perspectives.
+    agent: "Maieutics"
+    expected_output: |
+      Hints, open‐ended questions, and analogies to stimulate insight.
+    context:
+      - task_name: ElenchusTask
+
+  AporiaTask:
+    description: |
+      Given MaieuticsTask’s output, introduce paradoxical puzzles or highlight uncertainties.
+    agent: "Aporia"
+    expected_output: |
+      One or two paradoxical statements or apparent contradictions that produce productive puzzlement.
+    context:
+      - task_name: MaieuticsTask
+
+  DialecticTask:
+    description: |
+      Summarize and synthesize all previous messages. If a new insight appears, set `new_insight: True` to loop back.
+    agent: "Dialectic"
+    expected_output: |
+      A concise synthesis of prior messages plus a boolean `new_insight`.
+    context:
+      - task_name: AporiaTask
