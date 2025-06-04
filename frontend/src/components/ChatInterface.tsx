@@ -81,15 +81,17 @@ export default function ChatInterface() {
         inDialecticLoop: response.data.in_dialectic_loop
       });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error sending message:', error);
       let errorContent = 'Sorry, there was an error processing your message.';
       
-      if (error.response?.status === 401) {
-        errorContent = '🔑 API Key Error: ' + (error.response.data.details || 'Invalid or missing API key. Please check your settings.');
-      } else if (error.response?.data?.details) {
-        errorContent = 'Error: ' + error.response.data.details;
-      } else if (!error.response) {
+      if (error && typeof error === 'object' && 'response' in error) {
+        const axiosError = error as any;
+        if (axiosError.response?.status === 401) {
+          errorContent = '🔑 API Key Error: ' + (axiosError.response.data.details || 'Invalid or missing API key. Please check your settings.');
+        } else if (axiosError.response?.data?.details) {
+          errorContent = 'Error: ' + axiosError.response.data.details;
+        } else if (!axiosError.response) {
         errorContent = 'Connection error. Please make sure the backend server is running.';
       }
       
@@ -323,7 +325,7 @@ export default function ChatInterface() {
               ></div>
             </div>
             <div className="flex justify-between text-xs">
-              {getProgressBarInfo().phases.map((phase, index) => (
+              {getProgressBarInfo().phases.map((phase) => (
                 <div
                   key={phase.name}
                   className={`flex flex-col items-center ${
