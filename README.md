@@ -1,24 +1,8 @@
 # Socratic Chatbot
 
-This file provides guidance to the Socratic AI project, a multi-agent chatbot application that uses the Socratic method to engage users in philosophical discussions. The project is built using Python (and Flask) for the backend and Next.js for the frontend.
+Demo: https://socratic-chatbot.vercel.app/ (you need to add an Open AI API key in Settings. The key will be saved in your browser cache and will not be stored on the server)
 
-## Project Overview
-
-Socratic Chatbot employs multiple AI agents, each with a specific role in the Socratic dialogue process:
-
-1. **Elenchus Agent**: Questions the user's statements critically
-   - Elenchus should prompt for identifying assertions, asking clarifying questions, testing contradictions, and challenging implications.
-
-2. **Maieutics Agent**: Guides users to discover insights
-   - Maieutics should encourage analogies, open-ended questions, and perspective-taking.
-
-3. **Aporia Agent**: Creates productive puzzlement
-   - Aporia should introduce counterexamples, highlight gaps, and prompt reflection.
-  
-4. **Dialectic Agent**: Synthesizes the discussion
-   - Dialectic should guide users toward conclusions and further inquiry.
-
-Your concept is solid, but I'd suggest some key revisions to better align with authentic Socratic teaching. Here's a refined approach:
+Socratic Chatbot is a multi-agent chatbot application implementing the Socratic method to engage users in philosophical discussions. It uses a Python (Flask) backend and a Next.js frontend.
 
 ## Flow Structure
 
@@ -50,12 +34,6 @@ Notes:
 - UI: Progress indicators showing the journey of understanding
 
 
-
-## Project Structure
-The project consists of:
-- A Flask backend API
-- A Next.js frontend
-- A CrewAI-based multi-agent architecture
 
 ## Commands
 
@@ -101,8 +79,6 @@ npm run lint
 ## Architecture
 
 ### Backend Architecture
-
-The backend uses CrewAI to orchestrate multiple specialized agents in a sequential workflow:
 
 1. **Configuration**: The system loads agent and task configurations from `crew_config.yaml`
 2. **Agent Setup**: Specialized Python agent classes implement specific Socratic roles
