@@ -1,17 +1,16 @@
 # Socratic Chatbot 🚀
 
-<div style="display: flex; align-items: center; gap: 20px;">
-
-  <img src="./logo.png" alt="Socratic Chatbot Logo" width="150"/>
-
-  <blockquote>
-    <p>⚡ <strong>Live Demo:</strong><br/>
-    <a href="https://socratic-chatbot.vercel.app" target="_blank">https://socratic-chatbot.vercel.app</a><br/>
-    💡 <em>Add your OpenAI API key in Settings.</em><br/>
-    🔒 <em>The key is stored locally in your browser and never sent to the server.</em></p>
-  </blockquote>
-
-</div>
+<table>
+  <tr>
+    <td><img src="./logo.png" alt="Socratic Chatbot Logo" width="150"/></td>
+    <td>
+      <strong>⚡ Live Demo:</strong><br/>
+      <a href="https://socratic-chatbot.vercel.app" target="_blank">https://socratic-chatbot.vercel.app</a><br/>
+      💡 <em>Add your OpenAI API key in Settings.</em><br/>
+      🔒 <em>The key is stored locally in your browser and never sent to the server.</em>
+    </td>
+  </tr>
+</table>
 
 ## Flow Structure 🔄
 
