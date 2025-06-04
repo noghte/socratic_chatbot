@@ -1,14 +1,21 @@
-# Socratic Chatbot
+# Socratic Chatbot 🚀
 
-![Socratic Chatbot Logo](./logo.png) 🚀
+<div style="display: flex; align-items: center; gap: 20px;">
 
-Demo: https://socratic-chatbot.vercel.app/ (you need to add an Open AI API key in Settings. The key will be saved in your browser cache and will not be stored on the server)
+  <img src="./logo.png" alt="Socratic Chatbot Logo" width="150"/>
 
-Socratic Chatbot is a multi-agent chatbot application implementing the Socratic method to engage users in philosophical discussions. It uses a Python (Flask) backend and a Next.js frontend.
+  <blockquote>
+    <p>⚡ <strong>Live Demo:</strong><br/>
+    <a href="https://socratic-chatbot.vercel.app" target="_blank">https://socratic-chatbot.vercel.app</a><br/>
+    💡 <em>Add your OpenAI API key in Settings.</em><br/>
+    🔒 <em>The key is stored locally in your browser and never sent to the server.</em></p>
+  </blockquote>
+
+</div>
 
 ## Flow Structure 🔄
 
-![Flow Diagram](./docs/flow-diagram.png)  
+![Flow Diagram](./flow_diagram.png)  
 
 **🌱 Initial Phase: Discovery**
 1. User expresses an idea/belief
