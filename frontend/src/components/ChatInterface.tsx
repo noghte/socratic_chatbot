@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import axios from 'axios';
+import type { AxiosError } from 'axios';
 
 interface Message {
   id: string;
@@ -84,17 +85,18 @@ export default function ChatInterface() {
     } catch (error: unknown) {
       console.error('Error sending message:', error);
       let errorContent = 'Sorry, there was an error processing your message.';
-      
-      if (error && typeof error === 'object' && 'response' in error) {
-        const axiosError = error as any;
+
+      if (axios.isAxiosError(error) && error.response) {
+        const axiosError = error as AxiosError<{ details?: string }>;
         if (axiosError.response?.status === 401) {
           errorContent = '🔑 API Key Error: ' + (axiosError.response.data.details || 'Invalid or missing API key. Please check your settings.');
         } else if (axiosError.response?.data?.details) {
           errorContent = 'Error: ' + axiosError.response.data.details;
         } else if (!axiosError.response) {
-        errorContent = 'Connection error. Please make sure the backend server is running.';
+          errorContent = 'Connection error. Please make sure the backend server is running.';
+        }
       }
-      
+
       const errorMessage: Message = {
         id: (Date.now() + 1).toString(),
         content: errorContent,

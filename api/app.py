@@ -1,4 +1,4 @@
-# api/index.py
+# api/app.py
 import os
 import uuid
 from datetime import datetime, timedelta
@@ -258,4 +258,5 @@ def reset_session():
     
     return jsonify({"success": True})
 
-# For Vercel, we need to expose the app
+if __name__ == "__main__":
+    app.run(debug=True)
