@@ -12,9 +12,6 @@ load_dotenv()
 app = Flask(__name__)
 CORS(app)
 
-# Initialize OpenAI client
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
-
 # In-memory session storage (use Redis/Database for production)
 sessions = {}
 
@@ -123,7 +120,7 @@ def get_session(session_id):
     sessions[session_id]['last_activity'] = datetime.now()
     return sessions[session_id]
 
-def call_agent(agent_type, user_message, conversation_history):
+def call_agent(agent_type, user_message, conversation_history, api_key=None):
     """Call a specific agent using OpenAI directly"""
     
     # Build conversation context
@@ -146,7 +143,9 @@ Please respond according to your role as the {agent_type.title()} agent."""
     else:
         user_content = f"User message: {user_message}\n\nPlease respond according to your role as the {agent_type.title()} agent."
     
-    # Call OpenAI
+    # Initialize OpenAI client for this request (use provided key or fallback to env)
+    client = OpenAI(api_key=api_key or os.getenv("OPENAI_API_KEY"))
+    # Call OpenAI API
     response = client.chat.completions.create(
         model="gpt-4o",
         messages=[
@@ -156,7 +155,6 @@ Please respond according to your role as the {agent_type.title()} agent."""
         temperature=0.7,
         max_tokens=500
     )
-    
     return response.choices[0].message.content
 
 @app.route("/chat", methods=["POST"])
@@ -165,6 +163,19 @@ def chat():
         data = request.get_json()
         user_message = data.get("message", "")
         session_id = data.get("session_id", str(uuid.uuid4()))
+        user_api_key = data.get("api_key")
+        # Require a user-provided OpenAI key (or fallback if loaded via .env)
+        if not user_api_key and not os.getenv("OPENAI_API_KEY"):
+            return jsonify({
+                "error": "API Key Error",
+                "details": "No OpenAI API key provided. Please set your API key in Settings."
+            }), 401
+        # Validate key format if provided
+        if user_api_key and not user_api_key.startswith("sk-"):
+            return jsonify({
+                "error": "API Key Error",
+                "details": "Invalid API key format. OpenAI API keys should start with 'sk-'."
+            }), 401
         
         if not user_message:
             return jsonify({"error": "No message provided"}), 400
@@ -180,9 +191,14 @@ def chat():
             'timestamp': datetime.now().isoformat()
         })
         
-        # Call the current agent
+        # Call the current agent using the provided key
         try:
-            agent_response = call_agent(current_agent_type, user_message, session['conversation_history'])
+            agent_response = call_agent(
+                current_agent_type,
+                user_message,
+                session['conversation_history'],
+                api_key=user_api_key
+            )
         except Exception as e:
             print(f"Error calling agent: {str(e)}")
             return jsonify({

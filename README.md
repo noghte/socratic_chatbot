@@ -1,12 +1,16 @@
 # Socratic Chatbot
 
+![Socratic Chatbot Logo](./logo.png) 🚀
+
 Demo: https://socratic-chatbot.vercel.app/ (you need to add an Open AI API key in Settings. The key will be saved in your browser cache and will not be stored on the server)
 
 Socratic Chatbot is a multi-agent chatbot application implementing the Socratic method to engage users in philosophical discussions. It uses a Python (Flask) backend and a Next.js frontend.
 
-## Flow Structure
+## Flow Structure 🔄
 
-**Initial Phase: Discovery**
+![Flow Diagram](./docs/flow-diagram.png)  
+
+**🌱 Initial Phase: Discovery**
 1. User expresses an idea/belief
 2. **Elenchus Agent** examines the statement critically
 3. User responds to clarifying questions
@@ -15,7 +19,7 @@ Socratic Chatbot is a multi-agent chatbot application implementing the Socratic 
 6. **Aporia Agent** introduces productive confusion/counterexamples
 7. User grapples with the puzzlement
 
-**Ongoing Phase: Dialectical Loop**
+**🔁 Ongoing Phase: Dialectical Loop**
 8. **Dialectic Agent** facilitates iterative dialogue cycles:
    - Synthesizes what's been discovered
    - Poses next-level questions
@@ -35,9 +39,9 @@ Notes:
 
 
 
-## Commands
+## Project Structure
 
-### Backend
+### Backend ⚙️
 
 ```bash
 # Install Python dependencies
@@ -54,7 +58,7 @@ export OPENAI_API_KEY=your_api_key_here
 python app.py
 ```
 
-### Frontend
+### Frontend 🌐
 
 ```bash
 # Navigate to frontend directory
@@ -108,9 +112,8 @@ The frontend is a standard Next.js application with React 19 and Tailwind CSS. I
 3. Develop the frontend with `cd frontend && npm run dev`
 4. Access the frontend at http://localhost:3000
 
-## Important Notes
+## Important Notes 📝
 
 - The system requires an OpenAI API key set in the environment
 - The CrewAI framework is used for agent orchestration
 - The backend uses GPT-4o models for each agent
-- The frontend is not yet fully integrated with the backend API
