@@ -2,15 +2,19 @@
 import os
 import uuid
 from datetime import datetime, timedelta
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, Blueprint
 from flask_cors import CORS
 from openai import OpenAI
 from dotenv import load_dotenv
 
 load_dotenv()
 
+# Initialize Flask app and enable CORS for all routes
 app = Flask(__name__)
 CORS(app)
+
+# Blueprint for API routes (prefix /api)
+api_bp = Blueprint("api", __name__, url_prefix="/api")
 
 # In-memory session storage (use Redis/Database for production)
 sessions = {}
@@ -157,7 +161,7 @@ Please respond according to your role as the {agent_type.title()} agent."""
     )
     return response.choices[0].message.content
 
-@app.route("/chat", methods=["POST"])
+@api_bp.route("/chat", methods=["POST"])
 def chat():
     try:
         data = request.get_json()
@@ -263,7 +267,7 @@ def chat():
             "details": str(e)
         }), 500
 
-@app.route("/reset_session", methods=["POST"])
+@api_bp.route("/reset_session", methods=["POST"])
 def reset_session():
     """Reset a conversation session"""
     data = request.get_json()
@@ -273,6 +277,8 @@ def reset_session():
         del sessions[session_id]
     
     return jsonify({"success": True})
+
+app.register_blueprint(api_bp)
 
 if __name__ == "__main__":
     app.run(debug=True)
