@@ -4,56 +4,77 @@ from flask import Flask, request, jsonify
 from flask_cors import CORS
 from crewai import Agent, Task, Crew, Process
 from dotenv import load_dotenv
+from flow_controller import SocraticFlowController, DialoguePhase
 
 load_dotenv()
 
 app = Flask(__name__)
 CORS(app)
 
-def create_agents():
+flow_controller = SocraticFlowController()
+
+def create_agents(api_key=None):
     """Create and return the Socratic agents"""
     
-    elenchus_agent = Agent(
-        role="Elenchus Agent",
-        goal="Critically question the user's statement to identify assumptions and contradictions",
-        backstory="""You are a Socratic interrogator. Your role is to identify assertions in the user's statement,
-        clarify underlying assumptions, test for contradictions, and challenge implications.
-        Ask probing questions that make the user think deeper about their position.""",
-        verbose=True,
-        allow_delegation=False
-    )
+    # Use user-provided API key or fall back to environment variable
+    openai_api_key = api_key or os.getenv("OPENAI_API_KEY")
     
-    maieutics_agent = Agent(
-        role="Maieutics Agent",
-        goal="Guide the user to discover new insights through strategic questioning",
-        backstory="""You are a Socratic midwife who helps birth new ideas. Offer subtle hints, 
-        use analogies, ask open-ended questions, and encourage perspective shifts
-        to help the user discover insights on their own.""",
-        verbose=True,
-        allow_delegation=False
-    )
+    if not openai_api_key:
+        raise ValueError("No OpenAI API key provided. Please set your API key in settings or environment.")
     
-    aporia_agent = Agent(
-        role="Aporia Agent", 
-        goal="Create productive puzzlement by introducing paradoxes and uncertainties",
-        backstory="""You introduce paradoxes, highlight uncertainty, reveal conflicts between ideas,
-        and create productive confusion that leads to deeper thinking. Delay easy resolution
-        to encourage more thorough exploration.""",
-        verbose=True,
-        allow_delegation=False
-    )
+    # Set the API key in environment for this request
+    original_key = os.environ.get("OPENAI_API_KEY")
+    os.environ["OPENAI_API_KEY"] = openai_api_key
     
-    dialectic_agent = Agent(
-        role="Dialectic Agent",
-        goal="Synthesize the discussion and provide a thoughtful response",
-        backstory="""You synthesize the entire philosophical discussion, find common ground,
-        propose new understanding, and provide a final thoughtful response that incorporates
-        the insights from all previous agents.""",
-        verbose=True,
-        allow_delegation=False
-    )
+    try:
+        elenchus_agent = Agent(
+            role="Elenchus Agent",
+            goal="Ask focused questions that expose key assumptions in user statements",
+            backstory="""You are a precise Socratic questioner. You identify the most important assumption 
+            and ask 2 direct, challenging questions. You are concise, focused, and never provide lengthy 
+            explanations. Maximum 3 sentences per response.""",
+            verbose=True,
+            allow_delegation=False
+        )
+        
+        maieutics_agent = Agent(
+            role="Maieutics Agent",
+            goal="Guide discovery through one simple analogy and one focused question",
+            backstory="""You are a concise Socratic midwife. You offer ONE simple analogy or hint, 
+            then ask ONE open question to guide discovery. You never give lengthy explanations. 
+            Maximum 2 sentences per response.""",
+            verbose=True,
+            allow_delegation=False
+        )
+        
+        aporia_agent = Agent(
+            role="Aporia Agent", 
+            goal="Present one clear contradiction that creates productive puzzlement",
+            backstory="""You are a master of precise paradoxes. You present ONE specific contradiction 
+            or counterexample, then ask 'What do you think about this contradiction?' You are direct, 
+            puzzling, and never explain at length. Maximum 2 sentences per response.""",
+            verbose=True,
+            allow_delegation=False
+        )
+        
+        dialectic_agent = Agent(
+            role="Dialectic Agent",
+            goal="Synthesize one key insight and ask one focused follow-up question",
+            backstory="""You are a concise philosophical synthesizer. You acknowledge progress, 
+            state ONE key insight, and ask ONE focused follow-up question. You never provide 
+            lengthy summaries or explanations. Maximum 3 sentences per response.""",
+            verbose=True,
+            allow_delegation=False
+        )
+        
+        return elenchus_agent, maieutics_agent, aporia_agent, dialectic_agent
     
-    return elenchus_agent, maieutics_agent, aporia_agent, dialectic_agent
+    finally:
+        # Restore original API key
+        if original_key:
+            os.environ["OPENAI_API_KEY"] = original_key
+        elif "OPENAI_API_KEY" in os.environ:
+            del os.environ["OPENAI_API_KEY"]
 
 def create_tasks(user_message, agents):
     """Create and return the tasks for the Socratic dialogue"""
@@ -104,43 +125,133 @@ def chat():
     try:
         data = request.get_json()
         user_message = data.get("message", "")
+        session_id = data.get("session_id", "default")
+        force_advance = data.get("force_advance", False)
+        user_api_key = data.get("api_key")
         
         if not user_message:
             return jsonify({"error": "No message provided"}), 400
         
-        # Create agents and tasks
-        agents = create_agents()
-        tasks = create_tasks(user_message, agents)
+        # Validate API key if provided
+        if user_api_key and not user_api_key.startswith('sk-'):
+            return jsonify({"error": "Invalid API key format. OpenAI API keys should start with 'sk-'"}), 400
         
-        # Create and run the crew
+        # Get or create session
+        session = flow_controller.get_or_create_session(session_id)
+        
+        # Determine which agent should respond
+        current_phase = flow_controller.determine_next_phase(session, user_message, force_advance)
+        
+        # Get the appropriate agent
+        agents = create_agents(user_api_key)
+        elenchus_agent, maieutics_agent, aporia_agent, dialectic_agent = agents
+        
+        agent_map = {
+            DialoguePhase.ELENCHUS: elenchus_agent,
+            DialoguePhase.MAIEUTICS: maieutics_agent,
+            DialoguePhase.APORIA: aporia_agent,
+            DialoguePhase.DIALECTIC: dialectic_agent
+        }
+        
+        current_agent = agent_map[current_phase]
+        
+        # Get the appropriate prompt for this phase
+        prompt = flow_controller.get_agent_prompt(current_phase, user_message, session)
+        
+        # Create and run a single task for the current agent
+        task = Task(
+            description=prompt,
+            agent=current_agent,
+            expected_output=f"Response from {current_phase.value} agent"
+        )
+        
         crew = Crew(
-            agents=list(agents),
-            tasks=tasks,
+            agents=[current_agent],
+            tasks=[task],
             process=Process.sequential,
             verbose=True
         )
         
         result = crew.kickoff()
-        
-        # Extract the final response from the dialectic task
         response_text = str(result)
+        
+        # Add this interaction to session history
+        session.add_interaction(user_message, response_text, current_phase)
+        session.user_responses += 1
+        session.phase = current_phase
+        
+        # Check if dialogue should continue
+        should_continue = flow_controller.should_continue_dialogue(response_text)
+        
+        # Get agent display name
+        agent_display_names = {
+            DialoguePhase.ELENCHUS: "Elenchus Agent",
+            DialoguePhase.MAIEUTICS: "Maieutics Agent", 
+            DialoguePhase.APORIA: "Aporia Agent",
+            DialoguePhase.DIALECTIC: "Dialectic Agent"
+        }
         
         return jsonify({
             "response": response_text,
-            "new_insight": True  # Always encourage continued dialogue
+            "phase": current_phase.value,
+            "agent_name": agent_display_names[current_phase],
+            "session_id": session_id,
+            "continue_dialogue": should_continue,
+            "in_dialectic_loop": session.in_dialectic_loop
+        })
+        
+    except ValueError as e:
+        # Handle API key related errors
+        if "API key" in str(e):
+            return jsonify({
+                "error": "API Key Error",
+                "details": str(e)
+            }), 401
+        return jsonify({
+            "error": "Configuration Error", 
+            "details": str(e)
+        }), 400
+    except Exception as e:
+        print(f"Error in chat endpoint: {str(e)}")
+        # Check if it's an OpenAI API error
+        if "api key" in str(e).lower() or "unauthorized" in str(e).lower():
+            return jsonify({
+                "error": "Invalid API Key",
+                "details": "The provided API key is invalid or expired. Please check your API key in settings."
+            }), 401
+        return jsonify({
+            "error": "An error occurred processing your message",
+            "details": str(e)
+        }), 500
+
+@app.route("/reset_session", methods=["POST"])
+def reset_session():
+    try:
+        data = request.get_json()
+        session_id = data.get("session_id", "default")
+        
+        # Remove the session from the flow controller
+        if session_id in flow_controller.sessions:
+            del flow_controller.sessions[session_id]
+        
+        return jsonify({
+            "message": "Session reset successfully",
+            "session_id": session_id
         })
         
     except Exception as e:
-        print(f"Error in chat endpoint: {str(e)}")
+        print(f"Error in reset_session endpoint: {str(e)}")
         return jsonify({
-            "error": "An error occurred processing your message",
+            "error": "An error occurred resetting the session",
             "details": str(e)
         }), 500
 
 if __name__ == "__main__":
     openai_api_key = os.getenv("OPENAI_API_KEY")
     if not openai_api_key:
-        raise RuntimeError("OPENAI_API_KEY not found in environment or .env file")
+        print("Warning: No default OPENAI_API_KEY found in environment. Users must provide their own API key.")
+    else:
+        print("Default OpenAI API key loaded from environment.")
     
     print("Starting Flask server on port 5001...")
     app.run(host="0.0.0.0", port=5001, debug=True)

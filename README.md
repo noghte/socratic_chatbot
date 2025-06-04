@@ -18,7 +18,40 @@ Socratic Chatbot employs multiple AI agents, each with a specific role in the So
 4. **Dialectic Agent**: Synthesizes the discussion
    - Dialectic should guide users toward conclusions and further inquiry.
 
+Your concept is solid, but I'd suggest some key revisions to better align with authentic Socratic teaching. Here's a refined approach:
 
+## Flow Structure
+
+**Initial Phase: Discovery**
+1. User expresses an idea/belief
+2. **Elenchus Agent** examines the statement critically
+3. User responds to clarifying questions
+4. **Maieutics Agent** guides deeper exploration through analogies/examples
+5. User engages with guided discovery
+6. **Aporia Agent** introduces productive confusion/counterexamples
+7. User grapples with the puzzlement
+
+**Ongoing Phase: Dialectical Loop**
+8. **Dialectic Agent** facilitates iterative dialogue cycles:
+   - Synthesizes what's been discovered
+   - Poses next-level questions
+   - User responds
+   - Agent builds on response with follow-up questions
+   - Loop continues until natural conclusion or user chooses to exit
+
+Notes:
+
+- Dialectic Loop actively responds to user answers
+- Dialectic Loop generates follow-up questions based on responses
+- Dialectic Loop knows when to circle back to earlier agents if needed
+- Allow jumping back to Elenchus if new assertions emerge
+- Let Maieutics re-engage if deeper analogies are needed
+- Enable Aporia to introduce new puzzles mid-dialogue
+- UI: Progress indicators showing the journey of understanding
+
+
+
+## Project Structure
 The project consists of:
 - A Flask backend API
 - A Next.js frontend
