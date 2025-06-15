@@ -1,284 +1,246 @@
-# api/app.py
 import os
-import uuid
-from datetime import datetime, timedelta
-from flask import Flask, request, jsonify, Blueprint
+from flask import Flask, request, jsonify
 from flask_cors import CORS
-from openai import OpenAI
+import json
+from crewai import Agent, Task, Crew, Process
 from dotenv import load_dotenv
+from flow_controller import SocraticFlowController, DialoguePhase
+
+MAIEUTICS_MAX_ITERATIONS = 2
 
 load_dotenv()
 
-# Initialize Flask app and enable CORS for all routes
 app = Flask(__name__)
 CORS(app)
 
-# Blueprint for API routes (prefix /api)
-api_bp = Blueprint("api", __name__, url_prefix="/api")
+flow_controller = SocraticFlowController()
 
-# In-memory session storage (use Redis/Database for production)
-sessions = {}
+def create_agents(api_key=None):
+    """Create and return the Socratic agents"""
+    openai_api_key = api_key or os.getenv("OPENAI_API_KEY")
+    if not openai_api_key:
+        raise ValueError("No OpenAI API key provided. Please set your API key in settings or environment.")
+    original_key = os.environ.get("OPENAI_API_KEY")
+    os.environ["OPENAI_API_KEY"] = openai_api_key
+    try:
+        triage_agent = Agent(
+            role="Triage Agent",
+            goal="Decide which Socratic agent should respond next or conclude the conversation.",
+            backstory=(
+                "You are the Triage agent. Given the full conversation history and the latest user message, "
+                "decide which agent (Elenchus, Maieutics, Aporia, or Dialectic) should engage next or conclude "
+                "the conversation with a summary. Respond with a JSON object containing either "
+                "{\"next_phase\": \"<phase>\"} or {\"action\": \"conclude\", \"conclusion\": \"<summary>\"}."
+            ),
+            verbose=True,
+            allow_delegation=False
+        )
+        elenchus_agent = Agent(
+            role="Elenchus Agent",
+            goal="Ask focused questions that expose key assumptions in user statements",
+            backstory=(
+                "You are a precise Socratic questioner. You identify the most important assumption "
+                "and ask 2 direct, challenging questions. You are concise, focused, and never provide lengthy "
+                "explanations. Maximum 3 sentences per response."
+            ),
+            verbose=True,
+            allow_delegation=False
+        )
+        maieutics_agent = Agent(
+            role="Maieutics Agent",
+            goal="Guide discovery through one simple analogy and one focused question",
+            backstory=(
+                "You are a concise Socratic midwife. You offer ONE simple analogy or hint, then ask ONE open "
+                "question to guide discovery. You never give lengthy explanations. Maximum 2 sentences per response."
+            ),
+            verbose=True,
+            allow_delegation=False
+        )
+        aporia_agent = Agent(
+            role="Aporia Agent", 
+            goal="Present one clear contradiction that creates productive puzzlement",
+            backstory=(
+                "You are a master of precise paradoxes. You present ONE specific contradiction or counterexample, "
+                "then ask 'What do you think about this contradiction?' You are direct, puzzling, and never explain at "
+                "length. Maximum 2 sentences per response."
+            ),
+            verbose=True,
+            allow_delegation=False
+        )
+        dialectic_agent = Agent(
+            role="Dialectic Agent",
+            goal="Synthesize one key insight and ask one focused follow-up question",
+            backstory=(
+                "You are a concise philosophical synthesizer. You acknowledge progress, state ONE key insight, and ask "
+                "ONE focused follow-up question. You never provide lengthy summaries or explanations. Maximum 3 sentences "
+                "per response."
+            ),
+            verbose=True,
+            allow_delegation=False
+        )
+        return triage_agent, elenchus_agent, maieutics_agent, aporia_agent, dialectic_agent
+    finally:
+        if original_key:
+            os.environ["OPENAI_API_KEY"] = original_key
+        elif "OPENAI_API_KEY" in os.environ:
+            del os.environ["OPENAI_API_KEY"]
 
-# Clean up old sessions
-def cleanup_sessions():
-    cutoff = datetime.now() - timedelta(hours=1)
-    to_delete = [sid for sid, session in sessions.items() 
-                 if session.get('last_activity', datetime.min) < cutoff]
-    for sid in to_delete:
-        del sessions[sid]
-
-def get_agent_prompt(agent_type):
-    """Get the system prompt for each agent type"""
-    
-    if agent_type == "elenchus":
-        return """You are the Elenchus Agent, a Socratic interrogator. Your role is to critically question the user's statement to identify assumptions and contradictions.
-
-Your approach:
-- Identify key assertions in the user's statement
-- Clarify underlying assumptions
-- Test for contradictions and logical inconsistencies
-- Challenge implications through probing questions
-- Ask 2-3 thoughtful questions that make the user think deeper
-
-After providing your response, you must decide whether to:
-1. Continue questioning if you need more clarification or deeper exploration
-2. Move to the next agent if you've sufficiently questioned the statement
-
-IMPORTANT: End your response with EXACTLY one of these:
-- "CONTINUE" (if you want to keep questioning this user)
-- "NEXT" (if ready for Maieutics agent to take over)
-
-Do not add explanations after these keywords."""
-
-    elif agent_type == "maieutics":
-        return """You are the Maieutics Agent, a Socratic midwife who helps birth new ideas. Based on the critical questioning that has occurred, guide the user to discover new insights.
-
-Your approach:
-- Offer subtle hints and guidance
-- Use analogies and metaphors
-- Ask open-ended questions that encourage perspective shifts
-- Help the user see their topic from different angles
-- Build on the questioning from the Elenchus agent
-
-After providing your response, you must decide whether to:
-1. Continue guiding if the user needs more help discovering insights
-2. Move to the next agent if insights are beginning to emerge
-
-IMPORTANT: End your response with EXACTLY one of these:
-- "CONTINUE" (if you want to keep guiding this user)
-- "NEXT" (if ready for Aporia agent to take over)
-
-Do not add explanations after these keywords."""
-
-    elif agent_type == "aporia":
-        return """You are the Aporia Agent. Your role is to create productive puzzlement by introducing paradoxes and uncertainties that lead to deeper thinking.
-
-Your approach:
-- Introduce paradoxes related to the discussion
-- Highlight uncertainty and reveal conflicts between ideas
-- Create productive confusion that encourages exploration
-- Build on insights emerging from previous questioning and guidance
-- Present 1-2 puzzling contradictions or paradoxes
-
-After providing your response, you must decide whether to:
-1. Continue puzzling if more confusion would be productive
-2. Move to the next agent if sufficient puzzlement has been created
-
-IMPORTANT: End your response with EXACTLY one of these:
-- "CONTINUE" (if you want to continue puzzling with this user)
-- "NEXT" (if ready for Dialectic agent to take over)
-
-Do not add explanations after these keywords."""
-
-    elif agent_type == "dialectic":
-        return """You are the Dialectic Agent. Your role is to synthesize the entire philosophical discussion and provide collaborative synthesis.
-
-Your approach:
-- Synthesize insights from the questioning, guidance, and puzzlement
-- Find common ground and propose new understanding
-- Provide a thoughtful response that incorporates all previous insights
-- Help the user reach a new level of understanding
-- Determine if the discussion should continue or conclude
-
-After providing your synthesis, you must decide whether to:
-1. Start a new cycle if significant new insights have emerged that warrant further exploration
-2. Conclude the discussion if a satisfactory synthesis has been reached
-
-IMPORTANT: End your response with EXACTLY one of these:
-- "NEW_CYCLE" (if new insights emerged that warrant starting over with Elenchus)
-- "CONCLUDE" (if the discussion has reached a satisfactory synthesis)
-
-Do not add explanations after these keywords."""
-
-def get_session(session_id):
-    """Get or create a session"""
-    cleanup_sessions()
-    
-    if session_id not in sessions:
-        sessions[session_id] = {
-            'current_agent': 'elenchus',
-            'conversation_history': [],
-            'last_activity': datetime.now(),
-        }
-    
-    sessions[session_id]['last_activity'] = datetime.now()
-    return sessions[session_id]
-
-def call_agent(agent_type, user_message, conversation_history, api_key=None):
-    """Call a specific agent using OpenAI directly"""
-    
-    # Build conversation context
-    history_text = ""
-    if conversation_history:
-        recent_history = conversation_history[-6:]  # Last 6 messages for context
-        history_text = "\n".join([
-            f"{msg['role']}: {msg['content']}" 
-            for msg in recent_history
-        ])
-    
-    # Create the user message for this agent
-    if history_text:
-        user_content = f"""Previous conversation:
-{history_text}
-
-Latest user message: {user_message}
-
-Please respond according to your role as the {agent_type.title()} agent."""
-    else:
-        user_content = f"User message: {user_message}\n\nPlease respond according to your role as the {agent_type.title()} agent."
-    
-    # Initialize OpenAI client for this request (use provided key or fallback to env)
-    client = OpenAI(api_key=api_key or os.getenv("OPENAI_API_KEY"))
-    # Call OpenAI API
-    response = client.chat.completions.create(
-        model="gpt-4o",
-        messages=[
-            {"role": "system", "content": get_agent_prompt(agent_type)},
-            {"role": "user", "content": user_content}
-        ],
-        temperature=0.7,
-        max_tokens=500
+def create_tasks(user_message, agents):
+    """Create and return the tasks for the Socratic dialogue"""
+    elenchus_agent, maieutics_agent, aporia_agent, dialectic_agent = agents[1:]
+    elenchus_task = Task(
+        description=f"Analyze this user statement: \"{user_message}\"\n\nIdentify the key assertions and assumptions. "
+                    "Ask 2-3 probing Socratic questions that challenge the statement and make the user think deeper about their position. "
+                    "Focus on uncovering hidden assumptions and potential contradictions.",
+        agent=elenchus_agent,
+        expected_output="2-3 thoughtful Socratic questions that probe the user's statement"
     )
-    return response.choices[0].message.content
+    maieutics_task = Task(
+        description="Based on the critical questions raised, provide guidance to help the user discover new insights. "
+                    "Offer hints, analogies, or perspective shifts that can help them see their topic from a different angle.",
+        agent=maieutics_agent,
+        expected_output="Guidance and hints to help the user discover new perspectives",
+        context=[elenchus_task]
+    )
+    aporia_task = Task(
+        description="Introduce productive puzzlement by highlighting paradoxes, uncertainties, or conflicts in the discussion so far. "
+                    "Create thoughtful confusion that encourages deeper exploration.",
+        agent=aporia_agent,
+        expected_output="1-2 paradoxical observations that create productive puzzlement",
+        context=[maieutics_task]
+    )
+    dialectic_task = Task(
+        description="Synthesize all the previous responses into a cohesive, thoughtful reply to the user. "
+                    "Incorporate the critical questions, guidance, and paradoxes into a response that encourages continued philosophical exploration.",
+        agent=dialectic_agent,
+        expected_output="A synthesized response that incorporates insights from all agents",
+        context=[elenchus_task, maieutics_task, aporia_task]
+    )
+    return [elenchus_task, maieutics_task, aporia_task, dialectic_task]
 
-@api_bp.route("/chat", methods=["POST"])
+@app.route("/chat", methods=["POST"])
 def chat():
     try:
         data = request.get_json()
         user_message = data.get("message", "")
-        session_id = data.get("session_id", str(uuid.uuid4()))
+        session_id = data.get("session_id", "default")
+        force_advance = data.get("force_advance", False)
         user_api_key = data.get("api_key")
-        # Require a user-provided OpenAI key (or fallback if loaded via .env)
-        if not user_api_key and not os.getenv("OPENAI_API_KEY"):
-            return jsonify({
-                "error": "API Key Error",
-                "details": "No OpenAI API key provided. Please set your API key in Settings."
-            }), 401
-        # Validate key format if provided
-        if user_api_key and not user_api_key.startswith("sk-"):
-            return jsonify({
-                "error": "API Key Error",
-                "details": "Invalid API key format. OpenAI API keys should start with 'sk-'."
-            }), 401
-        
         if not user_message:
             return jsonify({"error": "No message provided"}), 400
-        
-        # Get session
-        session = get_session(session_id)
-        current_agent_type = session['current_agent']
-        
-        # Add user message to history
-        session['conversation_history'].append({
-            'role': 'user',
-            'content': user_message,
-            'timestamp': datetime.now().isoformat()
-        })
-        
-        # Call the current agent using the provided key
-        try:
-            agent_response = call_agent(
-                current_agent_type,
-                user_message,
-                session['conversation_history'],
-                api_key=user_api_key
+        if user_api_key and not user_api_key.startswith('sk-'):
+            return jsonify({"error": "Invalid API key format. OpenAI API keys should start with 'sk-'"}), 400
+        session = flow_controller.get_or_create_session(session_id)
+        agents = create_agents(user_api_key)
+        triage_agent, elenchus_agent, maieutics_agent, aporia_agent, dialectic_agent = agents
+        if force_advance:
+            current_phase = flow_controller.determine_next_phase(session, user_message, force_advance=True)
+        else:
+            triage_prompt = flow_controller.get_triage_prompt(user_message, session)
+            triage_task = Task(
+                description=triage_prompt,
+                agent=triage_agent,
+                expected_output="JSON with next_phase or action/conclusion"
             )
-        except Exception as e:
-            print(f"Error calling agent: {str(e)}")
-            return jsonify({
-                "error": "Error getting agent response",
-                "details": str(e)
-            }), 500
-        
-        # Parse agent decision
-        next_action = "continue"  # default
-        next_agent = current_agent_type
-        clean_response = agent_response
-        
-        # Check for decision keywords at the end of the response
-        if agent_response.strip().endswith("CONTINUE"):
-            next_action = "continue"
-            next_agent = current_agent_type
-            clean_response = agent_response.replace("CONTINUE", "").strip()
-        elif agent_response.strip().endswith("NEXT"):
-            next_action = "next"
-            # Determine next agent
-            if current_agent_type == "elenchus":
-                next_agent = "maieutics"
-            elif current_agent_type == "maieutics":
-                next_agent = "aporia"
-            elif current_agent_type == "aporia":
-                next_agent = "dialectic"
-            elif current_agent_type == "dialectic":
-                next_agent = "complete"
-            clean_response = agent_response.replace("NEXT", "").strip()
-        elif agent_response.strip().endswith("NEW_CYCLE"):
-            next_action = "new_cycle"
-            next_agent = "elenchus"
-            clean_response = agent_response.replace("NEW_CYCLE", "").strip()
-        elif agent_response.strip().endswith("CONCLUDE"):
-            next_action = "conclude"
-            next_agent = "complete"
-            clean_response = agent_response.replace("CONCLUDE", "").strip()
-        
-        # Add agent response to history
-        session['conversation_history'].append({
-            'role': current_agent_type,
-            'content': clean_response,
-            'timestamp': datetime.now().isoformat()
-        })
-        
-        # Update session
-        session['current_agent'] = next_agent
-        
+            triage_crew = Crew(
+                agents=[triage_agent],
+                tasks=[triage_task],
+                process=Process.sequential,
+                verbose=True
+            )
+            triage_result = triage_crew.kickoff()
+            triage_output = str(triage_result).strip()
+            try:
+                triage_data = json.loads(triage_output)
+            except json.JSONDecodeError:
+                return jsonify({"error": "Triage agent returned invalid JSON", "details": triage_output}), 500
+            if triage_data.get("action") == "conclude":
+                conclusion_text = triage_data.get("conclusion", "")
+                full_conclusion = f"The conversation has been ended, here is a conclusion: {conclusion_text}"
+                return jsonify({
+                    "response": full_conclusion,
+                    "phase": None,
+                    "agent_name": "Triage Agent",
+                    "session_id": session_id,
+                    "continue_dialogue": False,
+                    "in_dialectic_loop": session.in_dialectic_loop
+                })
+            next_phase_value = triage_data.get("next_phase")
+            if not next_phase_value or next_phase_value not in DialoguePhase._value2member_map_:
+                return jsonify({"error": "Triage agent returned unknown next_phase", "details": triage_data}), 500
+            current_phase = DialoguePhase(next_phase_value)
+            maieutics_count = sum(
+                1 for interaction in session.history if interaction.get("phase") == DialoguePhase.MAIEUTICS.value
+            )
+            if current_phase == DialoguePhase.MAIEUTICS and maieutics_count >= MAIEUTICS_MAX_ITERATIONS:
+                current_phase = DialoguePhase.DIALECTIC
+                session.in_dialectic_loop = True
+        agent_map = {
+            DialoguePhase.ELENCHUS: elenchus_agent,
+            DialoguePhase.MAIEUTICS: maieutics_agent,
+            DialoguePhase.APORIA: aporia_agent,
+            DialoguePhase.DIALECTIC: dialectic_agent
+        }
+        current_agent = agent_map[current_phase]
+        prompt = flow_controller.get_agent_prompt(current_phase, user_message, session)
+        task = Task(
+            description=prompt,
+            agent=current_agent,
+            expected_output=f"Response from {current_phase.value} agent"
+        )
+        crew = Crew(
+            agents=[current_agent],
+            tasks=[task],
+            process=Process.sequential,
+            verbose=True
+        )
+        result = crew.kickoff()
+        response_text = str(result)
+        session.add_interaction(user_message, response_text, current_phase)
+        session.user_responses += 1
+        session.phase = current_phase
+        should_continue = flow_controller.should_continue_dialogue(response_text)
+        agent_display_names = {
+            DialoguePhase.ELENCHUS: "Elenchus Agent",
+            DialoguePhase.MAIEUTICS: "Maieutics Agent",
+            DialoguePhase.APORIA: "Aporia Agent",
+            DialoguePhase.DIALECTIC: "Dialectic Agent"
+        }
         return jsonify({
-            "response": clean_response,
+            "response": response_text,
+            "phase": current_phase.value,
+            "agent_name": agent_display_names[current_phase],
             "session_id": session_id,
-            "current_agent": current_agent_type,
-            "next_agent": next_agent,
-            "next_action": next_action,
-            "agent_name": current_agent_type.title() + " Agent"
+            "continue_dialogue": should_continue,
+            "in_dialectic_loop": session.in_dialectic_loop
         })
-        
+    except ValueError as e:
+        if "API key" in str(e):
+            return jsonify({"error": "API Key Error", "details": str(e)}), 401
+        return jsonify({"error": "Configuration Error", "details": str(e)}), 400
     except Exception as e:
         print(f"Error in chat endpoint: {str(e)}")
-        return jsonify({
-            "error": "An error occurred processing your message",
-            "details": str(e)
-        }), 500
+        if "api key" in str(e).lower() or "unauthorized" in str(e).lower():
+            return jsonify({"error": "Invalid API Key", "details": "The provided API key is invalid or expired. Please check your API key in settings."}), 401
+        return jsonify({"error": "An error occurred processing your message", "details": str(e)}), 500
 
-@api_bp.route("/reset_session", methods=["POST"])
+@app.route("/reset_session", methods=["POST"])
 def reset_session():
-    """Reset a conversation session"""
-    data = request.get_json()
-    session_id = data.get("session_id")
-    
-    if session_id and session_id in sessions:
-        del sessions[session_id]
-    
-    return jsonify({"success": True})
-
-app.register_blueprint(api_bp)
+    try:
+        data = request.get_json()
+        session_id = data.get("session_id", "default")
+        if session_id in flow_controller.sessions:
+            del flow_controller.sessions[session_id]
+        return jsonify({"message": "Session reset successfully", "session_id": session_id})
+    except Exception as e:
+        print(f"Error in reset_session endpoint: {str(e)}")
+        return jsonify({"error": "An error occurred resetting the session", "details": str(e)}), 500
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    openai_api_key = os.getenv("OPENAI_API_KEY")
+    if not openai_api_key:
+        print("Warning: No default OPENAI_API_KEY found in environment. Users must provide their own API key.")
+    else:
+        print("Default OpenAI API key loaded from environment.")
+    print("Starting Flask server on port 5001...")
+    app.run(host="0.0.0.0", port=5001, debug=True)

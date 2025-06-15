@@ -1,0 +1,42 @@
+%%{init: {
+  'theme': 'base',
+  'themeVariables': {
+    'fontFamily': '"Times New Roman", serif',
+    'actorFontFamily': '"Times New Roman", serif',
+    'messageFontFamily': '"Times New Roman", serif',
+    'actorLineColor':   '#0D47A1',
+    'actorBkg':         '#E3F2FD',
+    'actorTextColor':   '#000000',
+    'messageTextColor': '#000000',
+    'messageBorder':    '#880E4F',
+    'altBackground':    '#FCE4EC'
+  }
+}}%%
+sequenceDiagram
+    participant R   as Researcher
+    participant HE  as Hypothesis Elicitation Agent
+    participant EAG as Elenchus Analysis Agent
+    participant AAG as Aporia Analysis Agent
+    participant DSG as Dialectic Synthesis Agent
+
+    R   ->>HE : Articulate initial hypothesis
+    HE  ->>R  : Solicit clarifying questions
+
+    HE  ->>EAG: Transmit hypothesis for critical evaluation
+    loop Critical Evaluation and Refutation
+        EAG->>R   : Probe assumptions, rationale, and supporting evidence
+        R  ->>EAG : Offer substantive responses
+    end
+
+    EAG ->>R  : Highlight detected contradictions
+    EAG ->>AAG: Indicate epistemic impasse
+    AAG ->>R  : Evoke aporetic reflection
+
+    AAG ->>DSG: Delegate synthesis phase
+    DSG ->>R  : Propose hypothesis reformulation and alternative perspectives
+    R   ->>DSG: Submit revised hypothesis
+
+    loop Reflective Synthesis
+        DSG->>R   : Synthesize insights and pose metacognitive questions
+        R  ->>DSG : Integrate feedback and articulate refined understanding
+    end

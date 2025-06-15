@@ -7,7 +7,7 @@
       <strong>⚡ Live Demo:</strong><br/>
       <a href="https://socratic-chatbot.vercel.app" target="_blank">https://socratic-chatbot.vercel.app</a><br/>
       💡 <em>Add your OpenAI API key in Settings.</em><br/>
-      🔒 <em>The key is stored locally in your browser and never sent to the server.</em>
+      🔒 <em>The key is stored locally in your browser and never stored on the server.</em>
     </td>
   </tr>
 </table>
@@ -39,10 +39,9 @@ Notes:
 - Dialectic Loop generates follow-up questions based on responses
 - Dialectic Loop knows when to circle back to earlier agents if needed
 - Allow jumping back to Elenchus if new assertions emerge
-- Let Maieutics re-engage if deeper analogies are needed
+- Let Maieutics re-engage if deeper analogies are needed (limited to two iterations before providing a suggestion)
 - Enable Aporia to introduce new puzzles mid-dialogue
 - UI: Progress indicators showing the journey of understanding
-
 
 
 ## Project Structure
@@ -51,17 +50,17 @@ Notes:
 
 ```bash
 # Install Python dependencies
-pip install -r requirements.txt
+pip install -r api/requirements.txt
 
 # Create .env file with your OpenAI API key
 echo "OPENAI_API_KEY=your_api_key_here" > .env
 
 # Run the Flask backend server
-python app.py
+python api/app.py
 
 # Alternatively, you can set the API key in your environment
 export OPENAI_API_KEY=your_api_key_here
-python app.py
+python api/app.py
 ```
 
 ### Frontend 🌐
@@ -75,15 +74,6 @@ npm install
 
 # Run development server
 npm run dev
-
-# Build for production
-npm run build
-
-# Start production server
-npm run start
-
-# Run linting
-npm run lint
 ```
 
 ## Architecture
@@ -106,7 +96,7 @@ The frontend is a standard Next.js application with React 19 and Tailwind CSS. I
 
 ## Key Files
 
-- `app.py`: Main Flask application and CrewAI setup
+- `api/app.py`: Main Flask application and CrewAI setup
 - `crew_config.yaml`: Configuration for agents and tasks
 - `agents/*.py`: Individual agent implementations
 - `frontend/`: Next.js frontend application
@@ -114,7 +104,7 @@ The frontend is a standard Next.js application with React 19 and Tailwind CSS. I
 ## Development Workflow
 
 1. Define/update agent behaviors in their respective Python files and in `crew_config.yaml`
-2. Run the Flask backend with `python app.py`
+2. Run the Flask backend with `python api/app.py`
 3. Develop the frontend with `cd frontend && npm run dev`
 4. Access the frontend at http://localhost:3000
 

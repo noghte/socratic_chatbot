@@ -1,0 +1,26 @@
+sequenceDiagram
+    participant U  as User
+    participant El as Elenchus
+    participant Ma as Maieutics
+    participant Ap as Aporia
+    participant Di as Dialectic
+
+    %% discovery
+    U->>El: idea/belief
+    El->>U: clarifying Qs
+    U->>Ma: response
+    Ma->>U: deeper exploration
+    U->>Ap: engage
+    Ap->>U: puzzles
+
+    %% dialectical loop
+    loop Dialectic loop
+        Di->>U: synthesize, ask next Qs
+        U->>Di: response
+        Di->>U: build on response
+    end
+
+    %% conditional helpers
+    Di-->>El: new assertions
+    Di-->>Ma: deeper analogies
+    Di-->>Ap: fresh puzzles

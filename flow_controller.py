@@ -3,15 +3,16 @@ from typing import Dict, List, Optional
 import json
 
 class DialoguePhase(Enum):
+    ELICITATION = "elicitation"
     ELENCHUS = "elenchus"
-    MAIEUTICS = "maieutics" 
+    MAIEUTICS = "maieutics"
     APORIA = "aporia"
     DIALECTIC = "dialectic"
 
 class DialogueSession:
     def __init__(self, session_id: str):
         self.session_id = session_id
-        self.phase = DialoguePhase.ELENCHUS
+        self.phase = DialoguePhase.ELICITATION
         self.history: List[Dict] = []
         self.user_responses = 0
         self.in_dialectic_loop = False
@@ -46,9 +47,9 @@ class SocraticFlowController:
         # If force advance, move to next phase regardless
         if force_advance:
             if not session.in_dialectic_loop:
-                if session.phase == DialoguePhase.ELENCHUS:
-                    return DialoguePhase.MAIEUTICS
-                elif session.phase == DialoguePhase.MAIEUTICS:
+                if session.phase == DialoguePhase.ELICITATION:
+                    return DialoguePhase.ELENCHUS
+                elif session.phase == DialoguePhase.ELENCHUS:
                     return DialoguePhase.APORIA
                 elif session.phase == DialoguePhase.APORIA:
                     session.in_dialectic_loop = True
@@ -58,9 +59,9 @@ class SocraticFlowController:
         
         # Initial discovery phase sequence
         if not session.in_dialectic_loop:
-            if session.phase == DialoguePhase.ELENCHUS:
-                return DialoguePhase.MAIEUTICS
-            elif session.phase == DialoguePhase.MAIEUTICS:
+            if session.phase == DialoguePhase.ELICITATION:
+                return DialoguePhase.ELENCHUS
+            elif session.phase == DialoguePhase.ELENCHUS:
                 return DialoguePhase.APORIA
             elif session.phase == DialoguePhase.APORIA:
                 session.in_dialectic_loop = True
@@ -164,3 +165,19 @@ EXAMPLE FORMAT:
 Be concise and forward-moving."""
         
         return ""
+    def get_triage_prompt(self, user_message: str, session: DialogueSession) -> str:
+        """
+        Generate the prompt for the Triage agent to decide the next phase or conclude the conversation.
+        """
+        history_json = json.dumps(session.history)
+        return f"""You are the Triage agent. Based on the conversation history and the latest user message, decide which agent should respond next or conclude the conversation.
+
+Conversation history (JSON): {history_json}
+
+Latest user message: "{user_message}"
+
+If continuing, output ONLY a JSON object with a "next_phase" key whose value is one of: "elicitation", "elenchus", "maieutics", "aporia", or "dialectic".
+
+If concluding, output ONLY a JSON object with keys "action": "conclude" and "conclusion": a concise summary of the conversation.
+
+Do not include any other keys or explanatory text."""

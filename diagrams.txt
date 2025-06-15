@@ -1,0 +1,63 @@
+Discovery phase:
+
+flowchart LR
+    %% layout
+    classDef user fill:#f9f,stroke:#333,stroke-width:1px
+    subgraph Discovery
+        direction LR
+        U([User]):::user -->|idea/belief| El[Elenchus]
+        El -->|clarify| U
+        U --> Ma[Maieutics]
+        Ma -->|deepen| U
+        U --> Ap[Aporia]
+        Ap -->|puzzles| U
+    end
+    
+    ______________________
+    
+    Dialectical loop:
+    	
+    flowchart LR
+    classDef user fill:#f9f,stroke:#333,stroke-width:1px
+    subgraph Dialectic_Loop
+        direction LR
+        Di[Dialectic] -->|synthesize| U:::user
+        Di -->|next Qs| U
+        U -->|respond| Di
+        Di -->|build| U
+        Di -->|repeat| U
+        %% conditional calls
+        Di -.->|assertions| El
+        Di -.->|analogies| Ma
+        Di -.->|puzzles| Ap
+    end
+    
+    ________________________
+    Sequence diagram:
+    
+    sequenceDiagram
+    participant U  as User
+    participant El as Elenchus
+    participant Ma as Maieutics
+    participant Ap as Aporia
+    participant Di as Dialectic
+
+    %% discovery
+    U->>El: idea/belief
+    El->>U: clarifying Qs
+    U->>Ma: response
+    Ma->>U: deeper exploration
+    U->>Ap: engage
+    Ap->>U: puzzles
+
+    %% dialectical loop
+    loop Dialectic loop
+        Di->>U: synthesize, ask next Qs
+        U->>Di: response
+        Di->>U: build on response
+    end
+
+    %% conditional helpers
+    Di-->>El: new assertions
+    Di-->>Ma: deeper analogies
+    Di-->>Ap: fresh puzzles

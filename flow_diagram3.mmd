@@ -1,0 +1,33 @@
+sequenceDiagram
+    participant User
+    participant TriageAgent as Triage Agent
+    participant ElenchusAgent as Elenchus Agent
+    participant MaieuticsAgent as Maieutics Agent
+    participant AporiaAgent as Aporia Agent
+    participant DialecticAgent as Dialectic Agent
+
+    User ->> TriageAgent: Send statement or question
+    TriageAgent ->> ElenchusAgent: Select Elenchus phase
+    ElenchusAgent ->> User: Ask probing questions
+
+    User ->> TriageAgent: Provide answers
+    TriageAgent ->> MaieuticsAgent: Select Maieutics phase
+    MaieuticsAgent ->> User: Offer analogy or hint
+
+    User ->> TriageAgent: Reflect on hint
+    TriageAgent ->> AporiaAgent: Select Aporia phase
+    AporiaAgent ->> User: Present a paradox
+
+    User ->> TriageAgent: Respond to paradox
+    TriageAgent ->> DialecticAgent: Select Dialectic phase
+    DialecticAgent ->> User: Synthesize insight and ask follow-up
+
+    loop Continue synthesis
+        User ->> TriageAgent: Reply to follow-up
+        TriageAgent ->> DialecticAgent: Stay in Dialectic
+        DialecticAgent ->> User: Next insight and question
+    end
+
+    User ->> TriageAgent: Indicate ready to conclude
+    TriageAgent ->> DialecticAgent: Final synthesis
+    DialecticAgent ->> User: Provide summary and next steps
