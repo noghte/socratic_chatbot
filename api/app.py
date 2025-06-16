@@ -13,13 +13,28 @@ load_dotenv()
 app = Flask(__name__)
 CORS(app)
 
+@app.route("/login", methods=["POST"])
+def login():
+    data = request.get_json() or {}
+    username = data.get("username")
+    password = data.get("password")
+    expected_user = os.getenv("APP_USERNAME")
+    expected_pass = os.getenv("APP_PASSWORD")
+    if not username or not password:
+        return jsonify({"error": "Username and password must be provided."}), 400
+    if username != expected_user or password != expected_pass:
+        return jsonify({"error": "Invalid username or password."}), 401
+    return jsonify({"message": "Login successful", "username": username}), 200
+
 flow_controller = SocraticFlowController()
 
 def create_agents(api_key=None):
     """Create and return the Socratic agents"""
     openai_api_key = api_key or os.getenv("OPENAI_API_KEY")
     if not openai_api_key:
-        raise ValueError("No OpenAI API key provided. Please set your API key in settings or environment.")
+        raise ValueError(
+            "No OpenAI API key provided. Please provide an API key or authenticate with username/password."
+        )
     original_key = os.environ.get("OPENAI_API_KEY")
     os.environ["OPENAI_API_KEY"] = openai_api_key
     try:
@@ -27,10 +42,10 @@ def create_agents(api_key=None):
             role="Triage Agent",
             goal="Decide which Socratic agent should respond next or conclude the conversation.",
             backstory=(
-                "You are the Triage agent. Given the full conversation history and the latest user message, "
-                "decide which agent (Elenchus, Maieutics, Aporia, or Dialectic) should engage next or conclude "
-                "the conversation with a summary. Respond with a JSON object containing either "
-                "{\"next_phase\": \"<phase>\"} or {\"action\": \"conclude\", \"conclusion\": \"<summary>\"}."
+                "You are the Triage agent. Always prioritize Elenchus Agent as the first responder to new user messages. "
+                "If the conversation is not moving forward or the user seems confused or needs help, prioritize calling Elenchus Agent. "
+                "Otherwise, decide which agent (Maieutics, Aporia, or Dialectic) should engage next or conclude the conversation with a summary. "
+                "Respond with a JSON object containing either {\"next_phase\": \"<phase>\"} or {\"action\": \"conclude\", \"conclusion\": \"<summary>\"}."
             ),
             verbose=True,
             allow_delegation=False
@@ -126,14 +141,33 @@ def chat():
         session_id = data.get("session_id", "default")
         force_advance = data.get("force_advance", False)
         user_api_key = data.get("api_key")
+        username = data.get("username")
+        password = data.get("password")
         if not user_message:
             return jsonify({"error": "No message provided"}), 400
-        if user_api_key and not user_api_key.startswith('sk-'):
-            return jsonify({"error": "Invalid API key format. OpenAI API keys should start with 'sk-'"}), 400
+        if user_api_key:
+            if not user_api_key.startswith("sk-"):
+                return jsonify({"error": "Invalid API key format. OpenAI API keys should start with 'sk-'"}), 400
+        elif username and password:
+            expected_user = os.getenv("APP_USERNAME")
+            expected_pass = os.getenv("APP_PASSWORD")
+            if username != expected_user or password != expected_pass:
+                return jsonify({"error": "Invalid username or password."}), 401
+            user_api_key = os.getenv("OPENAI_API_KEY")
+            if not user_api_key:
+                return jsonify({"error": "Server misconfiguration: default API key not set."}), 500
+        else:
+            user_api_key = os.getenv("OPENAI_API_KEY")
+            if not user_api_key:
+                return jsonify({"error": "No API key or credentials provided."}), 401
+
         session = flow_controller.get_or_create_session(session_id)
         agents = create_agents(user_api_key)
         triage_agent, elenchus_agent, maieutics_agent, aporia_agent, dialectic_agent = agents
-        if force_advance:
+        # Prioritize Elenchus Agent for the first user input, then decide next phase via Triage or force advance
+        if not session.history:
+            current_phase = DialoguePhase.ELENCHUS
+        elif force_advance:
             current_phase = flow_controller.determine_next_phase(session, user_message, force_advance=True)
         else:
             triage_prompt = flow_controller.get_triage_prompt(user_message, session)

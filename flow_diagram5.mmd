@@ -1,0 +1,40 @@
+sequenceDiagram
+    participant User
+    participant TriageAgent as Triage Agent
+    participant ElenchusAgent as Elenchus Agent
+    participant AporiaAgent as Aporia Agent
+    participant MaieuticsAgent as Maieutics Agent
+    participant DialecticAgent as Dialectic Agent
+
+    %% Step 1: Initial Proposition/Claim (Hypothesis Elicitation)
+    User ->> TriageAgent: (Step 1) Present belief, claim, or definition
+    TriageAgent ->> ElenchusAgent: (Step 1) Dispatch to Elenchus
+
+    %% Step 2: Socratic Questioning & Cross-Examination (Elenchus in Action)
+    ElenchusAgent ->> User: (Step 2) Probe assumptions, reasons, and evidence
+
+    loop Socratic cycle
+        User ->> TriageAgent: Provide response or new input
+
+        %% Step 3: Examination of Contradictions & Refutation
+        TriageAgent ->> ElenchusAgent: (Step 3) Detect contradictions or stalled responses
+        ElenchusAgent ->> User: (Step 3) Highlight inconsistencies or counter-examples
+
+        %% Step 4: Induction of Aporia (Perplexity)
+        TriageAgent ->> AporiaAgent: (Step 4) Trigger aporia phase
+        AporiaAgent ->> User: (Step 4) Present a paradox or impasse
+        User ->> TriageAgent: Respond to paradox
+
+        %% Step 5: Revision of Hypothesis / Search for New Understanding (Maieutics)
+        TriageAgent ->> MaieuticsAgent: (Step 5) Guide towards new insight
+        MaieuticsAgent ->> User: (Step 5) Offer analogy, hint, or redefinition prompt
+        User ->> TriageAgent: Formulate revised hypothesis
+
+        %% Step 6: Emergence of Deeper Understanding / Continued Inquiry (Dialectic)
+        TriageAgent ->> DialecticAgent: (Step 6) Invoke synthesis phase
+        DialecticAgent ->> User: (Step 6) Synthesize insights and pose follow-up
+    end
+
+    %% Conclusion
+    User ->> TriageAgent: Indicate readiness to conclude
+    TriageAgent ->> User: Provide summary of insights and next steps

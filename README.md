@@ -7,7 +7,8 @@
       <strong>⚡ Live Demo:</strong><br/>
       <a href="https://socratic-chatbot.vercel.app" target="_blank">https://socratic-chatbot.vercel.app</a><br/>
       💡 <em>Add your OpenAI API key in Settings.</em><br/>
-      🔒 <em>The key is stored locally in your browser and never stored on the server.</em>
+      🔒 <em>The key is stored locally in your browser and never stored on the server.</em><br/>
+      🔑 <em>Alternatively, authenticate with username/password to use the server-side API key (credentials stored securely on the server).</em><br/>
     </td>
   </tr>
 </table>
@@ -48,12 +49,15 @@ Notes:
 
 ### Backend ⚙️
 
+echo "OPENAI_API_KEY=your_api_key_here" > .env
 ```bash
 # Install Python dependencies
 pip install -r api/requirements.txt
 
-# Create .env file with your OpenAI API key
+# Create .env file with your OpenAI API key and authentication credentials
 echo "OPENAI_API_KEY=your_api_key_here" > .env
+echo "APP_USERNAME=your_username" >> .env
+echo "APP_PASSWORD=your_password" >> .env
 
 # Run the Flask backend server
 python api/app.py

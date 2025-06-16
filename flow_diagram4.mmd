@@ -1,0 +1,37 @@
+sequenceDiagram
+    participant User
+    participant TriageAgent as Triage Agent
+    participant ElenchusAgent as Elenchus Agent
+    participant MaieuticsAgent as Maieutics Agent
+    participant AporiaAgent as Aporia Agent
+    participant DialecticAgent as Dialectic Agent
+
+    %% Initial user input goes directly to Elenchus Agent
+    User ->> ElenchusAgent: New statement or question
+    ElenchusAgent ->> User: Analyze assumptions and probe
+    Note right of ElenchusAgent: If user's query seems complete, suggest ending.
+
+    loop Socratic cycle
+        User ->> TriageAgent: Provide answers or new input
+        alt Conversation stalled or user confused
+            TriageAgent ->> ElenchusAgent: Prioritize Elenchus phase
+            ElenchusAgent ->> User: Further probing
+            Note right of ElenchusAgent: Include ending suggestion as above
+        else Progressing normally
+            TriageAgent ->> MaieuticsAgent: Select Maieutics phase
+            MaieuticsAgent ->> User: Offer analogy or hint
+
+            User ->> TriageAgent: Reflect on hint
+            TriageAgent ->> AporiaAgent: Select Aporia phase
+            AporiaAgent ->> User: Present a paradox
+
+            User ->> TriageAgent: Respond to paradox
+            TriageAgent ->> DialecticAgent: Select Dialectic phase
+            DialecticAgent ->> User: Synthesize insight and ask follow-up
+        end
+    end
+
+    %% Concluding the conversation
+    User ->> TriageAgent: Indicate ready to conclude
+    TriageAgent ->> TriageAgent: Decide to conclude
+    TriageAgent ->> User: Provide summary and next steps

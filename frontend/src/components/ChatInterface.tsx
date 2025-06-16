@@ -23,19 +23,37 @@ export default function ChatInterface() {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [authMethod, setAuthMethod] = useState<'apiKey' | 'credentials'>('apiKey');
   const [apiKey, setApiKey] = useState('');
   const [tempApiKey, setTempApiKey] = useState('');
+  const [username, setUsername] = useState('');
+  const [tempUsername, setTempUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [tempPassword, setTempPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [loginLoading, setLoginLoading] = useState(false);
   const [conversationState, setConversationState] = useState<ConversationState>({
     sessionId: null,
     currentPhase: 'elenchus',
     inDialecticLoop: false
   });
 
-  // Load API key from localStorage on component mount
   useEffect(() => {
     const savedApiKey = localStorage.getItem('openai_api_key');
     if (savedApiKey) {
       setApiKey(savedApiKey);
+    }
+    const savedMethod = localStorage.getItem('auth_method') as 'apiKey' | 'credentials';
+    if (savedMethod) {
+      setAuthMethod(savedMethod);
+    }
+    const savedUser = localStorage.getItem('openai_username');
+    if (savedUser) {
+      setUsername(savedUser);
+    }
+    const savedPass = localStorage.getItem('openai_password');
+    if (savedPass) {
+      setPassword(savedPass);
     }
   }, []);
 
@@ -58,12 +76,18 @@ export default function ChatInterface() {
         ? '/api/chat' 
         : 'http://localhost:5001/chat';
       
-      const response = await axios.post(apiUrl, {
+      const payload: Record<string, unknown> = {
         message: input,
         session_id: conversationState.sessionId,
         force_advance: forceAdvance,
-        api_key: apiKey || undefined,
-      });
+      };
+      if (authMethod === 'apiKey' && apiKey) {
+        payload.api_key = apiKey;
+      } else if (authMethod === 'credentials' && username && password) {
+        payload.username = username;
+        payload.password = password;
+      }
+      const response = await axios.post(apiUrl, payload);
 
       const assistantMessage: Message = {
         id: (Date.now() + 1).toString(),
@@ -137,22 +161,72 @@ export default function ChatInterface() {
 
   const openSettings = () => {
     setTempApiKey(apiKey);
+    setTempUsername(username);
+    setTempPassword(password);
+    setLoginError('');
+    setLoginLoading(false);
     setShowSettings(true);
   };
 
-  const saveSettings = () => {
-    if (tempApiKey.trim()) {
-      setApiKey(tempApiKey.trim());
-      localStorage.setItem('openai_api_key', tempApiKey.trim());
+  const saveSettings = async () => {
+    setLoginError('');
+    if (authMethod === 'apiKey') {
+      if (tempApiKey.trim()) {
+        setApiKey(tempApiKey.trim());
+        localStorage.setItem('openai_api_key', tempApiKey.trim());
+      } else {
+        setApiKey('');
+        localStorage.removeItem('openai_api_key');
+      }
+      setUsername('');
+      setPassword('');
+      localStorage.removeItem('openai_username');
+      localStorage.removeItem('openai_password');
     } else {
+      if (tempUsername.trim() && tempPassword.trim()) {
+        setLoginLoading(true);
+        try {
+          const loginUrl = process.env.NODE_ENV === 'production'
+            ? '/api/login'
+            : 'http://localhost:5001/login';
+          await axios.post(loginUrl, {
+            username: tempUsername.trim(),
+            password: tempPassword.trim(),
+          });
+          setUsername(tempUsername.trim());
+          setPassword(tempPassword.trim());
+          localStorage.setItem('openai_username', tempUsername.trim());
+          localStorage.setItem('openai_password', tempPassword.trim());
+        } catch (error: unknown) {
+          if (axios.isAxiosError(error) && error.response) {
+            setLoginError(error.response.data.error || 'Invalid username or password.');
+          } else {
+            setLoginError('Error validating credentials.');
+          }
+          setLoginLoading(false);
+          return;
+        } finally {
+          setLoginLoading(false);
+        }
+      } else {
+        setUsername('');
+        setPassword('');
+        localStorage.removeItem('openai_username');
+        localStorage.removeItem('openai_password');
+      }
       setApiKey('');
       localStorage.removeItem('openai_api_key');
     }
+    localStorage.setItem('auth_method', authMethod);
     setShowSettings(false);
   };
 
   const cancelSettings = () => {
     setTempApiKey(apiKey);
+    setTempUsername(username);
+    setTempPassword(password);
+    setLoginError('');
+    setLoginLoading(false);
     setShowSettings(false);
   };
 
@@ -233,9 +307,14 @@ export default function ChatInterface() {
             <div className="text-sm">
               <div>Current Phase: <span className="font-semibold">{conversationState.currentPhase.charAt(0).toUpperCase() + conversationState.currentPhase.slice(1)} Agent</span></div>
               <div>Status: <span className="font-semibold">{getNextPhaseText()}</span></div>
-              {apiKey && (
+              {authMethod === 'apiKey' && apiKey && (
                 <div className="mt-1">
                   <span className="text-xs text-blue-100">🔑 Using custom API key</span>
+                </div>
+              )}
+              {authMethod === 'credentials' && username && (
+                <div className="mt-1">
+                  <span className="text-xs text-blue-100">🔒 Authenticated as {username}</span>
                 </div>
               )}
             </div>
@@ -389,39 +468,89 @@ export default function ChatInterface() {
           <div className="bg-white rounded-lg p-6 w-full max-w-md mx-4">
             <div className="flex justify-between items-center mb-4">
               <h2 className="text-xl font-semibold text-gray-800">Settings</h2>
-              <button
-                onClick={cancelSettings}
-                className="text-gray-400 hover:text-gray-600"
-              >
+              <button onClick={cancelSettings} className="text-gray-400 hover:text-gray-600">
                 <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
             </div>
 
-            <div className="mb-6">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                OpenAI API Key
-              </label>
-              <div className="mb-2">
+            <div className="mb-4 flex space-x-4">
+              <button
+                onClick={() => setAuthMethod('apiKey')}
+                className={`px-4 py-2 rounded-lg ${authMethod === 'apiKey' ? 'bg-blue-500 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
+              >
+                API Key
+              </button>
+              <button
+                onClick={() => setAuthMethod('credentials')}
+                className={`px-4 py-2 rounded-lg ${authMethod === 'credentials' ? 'bg-blue-500 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
+              >
+                Username/Password
+              </button>
+            </div>
+
+            {authMethod === 'apiKey' ? (
+              <div className="mb-6">
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  OpenAI API Key
+                </label>
+                <div className="mb-2">
+                  <input
+                    type="password"
+                    value={tempApiKey}
+                    onChange={(e) => setTempApiKey(e.target.value)}
+                    placeholder="sk-..."
+                    className="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <p className="text-xs text-gray-500">
+                  Your API key is stored locally in your browser and sent directly to OpenAI.
+                  If not provided, the server will use its default key.
+                </p>
+                {apiKey && (
+                  <p className="text-xs text-green-600 mt-1">
+                    ✓ API key is currently set (ends with: ...{apiKey.slice(-4)})
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="mb-6">
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Username
+                </label>
+                <input
+                  type="text"
+                  value={tempUsername}
+                  onChange={(e) => setTempUsername(e.target.value)}
+                  placeholder="username"
+                  className="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 mb-4"
+                />
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Password
+                </label>
                 <input
                   type="password"
-                  value={tempApiKey}
-                  onChange={(e) => setTempApiKey(e.target.value)}
-                  placeholder="sk-..."
+                  value={tempPassword}
+                  onChange={(e) => setTempPassword(e.target.value)}
+                  placeholder="••••••••"
                   className="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
-              </div>
-              <p className="text-xs text-gray-500">
-                Your API key is stored locally in your browser and sent directly to OpenAI. 
-                If not provided, the server will use its default key.
-              </p>
-              {apiKey && (
-                <p className="text-xs text-green-600 mt-1">
-                  ✓ API key is currently set (ends with: ...{apiKey.slice(-4)})
+                <p className="text-xs text-gray-500 mt-2">
+                  Your credentials will be sent to the server to authenticate and use the server-side API key.
                 </p>
-              )}
-            </div>
+                {username && (
+                  <p className="text-xs text-green-600 mt-1">
+                    ✓ Logged in as {username}
+                  </p>
+                )}
+                {loginError && (
+                  <p className="text-xs text-red-600 mt-1">
+                    ✗ {loginError}
+                  </p>
+                )}
+              </div>
+            )}
 
             <div className="flex justify-end space-x-3">
               <button
@@ -432,9 +561,10 @@ export default function ChatInterface() {
               </button>
               <button
                 onClick={saveSettings}
-                className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600"
+                disabled={loginLoading}
+                className={`px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 ${loginLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
               >
-                Save
+                {loginLoading ? 'Validating...' : 'Save'}
               </button>
             </div>
           </div>
