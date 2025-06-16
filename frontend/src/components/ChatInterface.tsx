@@ -247,7 +247,7 @@ export default function ChatInterface() {
         {messages.length === 0 && (
           <div className="text-center text-gray-500 mt-20">
             <h2 className="text-xl font-semibold mb-4">Welcome to Socratic AI</h2>
-            <p className="mb-4">Start a philosophical conversation by asking a question or sharing a thought.</p>
+            <p className="mb-4">Start a conversation by sharing a thought or a hypothesis.</p>
             <p className="text-sm text-gray-400 mb-6">Each specialized agent will engage with you sequentially:</p>
             <div className="grid grid-cols-2 gap-4 max-w-2xl mx-auto text-sm">
               <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
