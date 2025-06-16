@@ -2,13 +2,14 @@
   "version": 2,
   "builds": [
     { "src": "frontend/package.json", "use": "@vercel/next" },
-    { "src": "api/*.py",         "use": "@vercel/python" }
-  ],
-  "functions": {
-    "api/**": {
-      "excludeFiles": "{.next,*.cache,node_modules,public,app}/**"
+    {
+      "src": "api/*.py",
+      "use": "@vercel/python",
+      "config": {
+        "excludeFiles": "{.next,*.cache,node_modules,public,app}/**"
+      }
     }
-  },
+  ],
   "routes": [
     { "src": "/api/(.*)", "dest": "api/app.py" },
     { "handle": "filesystem" },
