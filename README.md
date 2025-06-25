@@ -117,3 +117,22 @@ The frontend is a standard Next.js application with React 19 and Tailwind CSS. I
 - The system requires an OpenAI API key set in the environment
 - The CrewAI framework is used for agent orchestration
 - The backend uses GPT-4o models for each agent
+
+## Deployment with Ansible
+
+You can deploy the backend and frontend to a server using Ansible. First, create a `.env` file at the project root containing the required variables:
+
+```bash
+OPENAI_API_KEY=sk-proj-...
+APP_USERNAME=review
+APP_PASSWORD=...
+LETSENCRYPT_EMAIL=...
+```
+
+Then run the playbook:
+
+```bash
+ansible-playbook ansible/deploy.yml -i ansible/inventory.ini
+```
+
+This will provision the server, install dependencies, configure services, deploy the application, and obtain a TLS certificate.
