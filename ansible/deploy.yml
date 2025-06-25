@@ -3,167 +3,166 @@
   hosts: app
   become: yes
 
+  ##################################################################
+  #  Variables
+  ##################################################################
   vars:
-    repo_url: "{{ lookup('env','REPO_URL') | default('https://github.com/sabersoleymani/socratic_ai.git', true) }}"
-    app_dir: /opt/socratic_ai
-    venv_dir: "{{ app_dir }}/venv"
-    env_file: "{{ app_dir }}/.env"
-    app_user: "{{ ansible_user }}"
-    app_group: "{{ ansible_user }}"
+    # paths
+    app_dir:   /root/projects/socratic_ai
+    venv_dir:  "{{ app_dir }}/venv"
+    env_file:  "{{ app_dir }}/.env"
+    local_env: "{{ playbook_dir }}/../.env"    # adjust if different
     domain_name: socrates.sabersol.com
-    openai_api_key: "{{ lookup('ini', 'OPENAI_API_KEY file=.env') }}"
-    app_username: "{{ lookup('ini', 'APP_USERNAME file=.env') }}"
-    app_password: "{{ lookup('ini', 'APP_PASSWORD file=.env') }}"
-    email: "{{ lookup('ini', 'LETSENCRYPT_EMAIL file=.env') }}"
 
+    # system-user that runs services
+    app_user:  root
+    app_group: root
+
+  ##################################################################
+  #  Tasks
+  ##################################################################
   tasks:
-    - name: Update apt cache
-      apt:
-        update_cache: yes
-        cache_valid_time: 3600
 
-    - name: Install prerequisites for NodeSource repository
-      apt:
-        name:
-          - ca-certificates
-          - curl
-          - gnupg
-          - apt-transport-https
-        state: present
+  # ───────── apt packages ─────────
+  - name: Update apt cache
+    apt:
+      update_cache: yes
 
-    - name: Add NodeSource GPG key
-      apt_key:
-        url: https://deb.nodesource.com/gpgkey/nodesource.gpg.key
-        state: present
+  - name: Add deadsnakes PPA for Python 3.11
+    apt_repository:
+      repo: ppa:deadsnakes/ppa
+      state: present
 
-    - name: Add NodeSource repository
-      apt_repository:
-        repo: "deb https://deb.nodesource.com/node_18.x {{ ansible_distribution_release }} main"
-        state: present
+  - name: Add NodeSource repo (Node 18)
+    apt_key:
+      url: https://deb.nodesource.com/gpgkey/nodesource.gpg.key
+      state: present
 
-    - name: Update apt cache for NodeSource
-      apt:
-        update_cache: yes
-        cache_valid_time: 3600
+  - name: Add NodeSource APT entry
+    apt_repository:
+      repo: "deb https://deb.nodesource.com/node_18.x {{ ansible_distribution_release }} main"
+      state: present
 
-    - name: Install required packages
-      apt:
-        name:
-          - git
-          - python3
-          - python3-venv
-          - python3-pip
-          - nginx
-          - certbot
-          - python3-certbot-nginx
-        state: present
+  - name: Install core packages
+    apt:
+      name:
+        - python3.11
+        - python3.11-venv
+        - nginx
+        - certbot
+        - python3-certbot-nginx
+        - nodejs
+        - git
+      state: present
 
-    - name: Install Node.js
-      apt:
-        name: nodejs
-        state: present
+  # ───────── directories & code ─────────
+  - name: Ensure application directory exists
+    file:
+      path: "{{ app_dir }}"
+      state: directory
+      owner: "{{ app_user }}"
+      group: "{{ app_group }}"
 
-    - name: Ensure application directory exists
-      file:
-        path: "{{ app_dir }}"
-        state: directory
-        owner: "{{ app_user }}"
-        group: "{{ app_group }}"
+  # (repo already copied manually; no git clone here)
 
-    - name: Clone or update repository
-      git:
-        repo: "{{ repo_url }}"
-        dest: "{{ app_dir }}"
-        version: main
-        force: yes
+  # ───────── Python venv & deps ─────────
+  - name: Create Python 3.11 venv
+    command: python3.11 -m venv "{{ venv_dir }}"
+    args:
+      creates: "{{ venv_dir }}/bin/activate"
 
-    - name: Create Python virtual environment
-      command: python3 -m venv "{{ venv_dir }}"
-      args:
-        creates: "{{ venv_dir }}/bin/activate"
+  - name: Upgrade pip inside venv
+    pip:
+      name: pip
+      state: latest
+      virtualenv: "{{ venv_dir }}"
 
-    - name: Install Python dependencies
-      pip:
-        requirements: "{{ app_dir }}/api/requirements.txt"
-        virtualenv: "{{ venv_dir }}"
+  - name: Install Python requirements
+    pip:
+      requirements: "{{ app_dir }}/api/requirements.txt"
+      executable: "{{ venv_dir }}/bin/pip3"
 
-    - name: Create .env file for Flask app
-      copy:
-        dest: "{{ env_file }}"
-        content: |
-          OPENAI_API_KEY={{ openai_api_key }}
-          APP_USERNAME={{ app_username }}
-          APP_PASSWORD={{ app_password }}
-        owner: "{{ app_user }}"
-        group: "{{ app_group }}"
-        mode: '0640'
+  # ───────── Environment file ─────────
+  - name: Upload .env to server
+    copy:
+      src:  "{{ local_env }}"
+      dest: "{{ env_file }}"
+      owner: "{{ app_user }}"
+      group: "{{ app_group }}"
+      mode: "0640"
 
-    - name: Install Node.js dependencies
-      npm:
-        path: "{{ app_dir }}/frontend"
-        production: no
+  # ───────── Front-end build ─────────
+  - name: Install Node deps
+    npm:
+      path: "{{ app_dir }}/frontend"
+      production: no          # devDeps needed for build
 
-    - name: Build frontend application
-      npm:
-        path: "{{ app_dir }}/frontend"
-        production: no
-        args: run build
+  - name: Build front-end (Next.js)
+    command: npm run build
+    args:
+      chdir: "{{ app_dir }}/frontend"
 
-    - name: Deploy backend systemd service
-      template:
-        src: templates/backend.service.j2
-        dest: /etc/systemd/system/socratic_api.service
-        mode: '0644'
+  # ───────── systemd units ─────────
+  - name: Deploy backend service
+    template:
+      src: templates/backend.service.j2
+      dest: /etc/systemd/system/socratic_api.service
+      mode: "0644"
 
-    - name: Deploy frontend systemd service
-      template:
-        src: templates/frontend.service.j2
-        dest: /etc/systemd/system/socratic_frontend.service
-        mode: '0644'
+  - name: Deploy frontend service
+    template:
+      src: templates/frontend.service.j2
+      dest: /etc/systemd/system/socratic_frontend.service
+      mode: "0644"
 
-    - name: Reload systemd daemon
-      systemd:
-        daemon_reload: yes
+  - name: Reload systemd
+    systemd:
+      daemon_reload: yes
 
-    - name: Enable and start backend service
-      systemd:
-        name: socratic_api.service
-        enabled: yes
-        state: restarted
+  - name: Enable & restart backend
+    systemd:
+      name: socratic_api.service
+      enabled: yes
+      state: restarted
 
-    - name: Enable and start frontend service
-      systemd:
-        name: socratic_frontend.service
-        enabled: yes
-        state: restarted
+  - name: Enable & restart frontend
+    systemd:
+      name: socratic_frontend.service
+      enabled: yes
+      state: restarted
 
-    - name: Obtain and install TLS certificate via Certbot
-      command: >
-        certbot --nginx --non-interactive --agree-tos
-        --email {{ email }} -d {{ domain_name }}
-      args:
-        creates: "/etc/letsencrypt/live/{{ domain_name }}/fullchain.pem"
+  # ───────── TLS + Nginx ─────────
+  - name: Obtain Let’s Encrypt cert
+    command: >
+      certbot --nginx --non-interactive --agree-tos
+      --email {{ letsencrypt_email }}
+      -d {{ domain_name }}
+    args:
+      creates: "/etc/letsencrypt/live/{{ domain_name }}/fullchain.pem"
 
-    - name: Configure Nginx site for Socratic AI
-      template:
-        src: templates/nginx.conf.j2
-        dest: /etc/nginx/sites-available/socratic
-        mode: '0644'
-      notify: Reload nginx
+  - name: Install Nginx site
+    template:
+      src: templates/nginx.conf.j2
+      dest: /etc/nginx/sites-available/socratic
+      mode: "0644"
+    notify: Reload nginx
 
-    - name: Enable Nginx site
-      file:
-        src: /etc/nginx/sites-available/socratic
-        dest: /etc/nginx/sites-enabled/socratic
-        state: link
-      notify: Reload nginx
+  - name: Enable Nginx site
+    file:
+      src: /etc/nginx/sites-available/socratic
+      dest: /etc/nginx/sites-enabled/socratic
+      state: link
+    notify: Reload nginx
 
-    - name: Disable default Nginx site
-      file:
-        path: /etc/nginx/sites-enabled/default
-        state: absent
-      notify: Reload nginx
+  - name: Disable default Nginx site
+    file:
+      path: /etc/nginx/sites-enabled/default
+      state: absent
+    notify: Reload nginx
 
+  ##################################################################
+  #  Handlers
+  ##################################################################
   handlers:
     - name: Reload nginx
       service:

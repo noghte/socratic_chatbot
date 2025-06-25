@@ -1,19 +1,6 @@
 {
-  "version": 2,
-  "builds": [
-    { "src": "frontend/package.json", "use": "@vercel/next" },
-    {
-      "src": "api/*.py",
-      "use": "@vercel/python",
-      "config": {
-        "excludeFiles": "{.next,*.cache,node_modules,public,app}/**"
-      }
-    }
-  ],
-  "routes": [
-    { "src": "/api/(.*)", "dest": "api/app.py" },
-    { "handle": "filesystem" },
-    { "src": "/(.*)",     "dest": "frontend/$1" }
-  ],
-  "devCommand": "cd frontend && npm install && npm run dev -- -p $PORT"
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "",
+  "outputDirectory": "."
 }
