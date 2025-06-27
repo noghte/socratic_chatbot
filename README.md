@@ -120,17 +120,15 @@ The frontend is a standard Next.js application with React 19 and Tailwind CSS. I
 
 ## Deployment with Ansible
 
-You can deploy the backend and frontend to a server using Ansible. First, create a `.env` file at the project root containing the required variables:
-
-```bash
-OPENAI_API_KEY=sk-proj-...
-APP_USERNAME=review
-APP_PASSWORD=...
-LETSENCRYPT_EMAIL=...
-```
+You should have Ansible installed on your local machine. And create the following files:
+- ./ansible/inventory.ini
+- ./ansible/deploy.yml
+- ./ansible/ansible.cfg
+- ./ansible/templates/backend.service.j2
+- ./ansible/templates/frontend.service.j2
+- ./ansible/templates/nginx.conf.j2
 
 Then run the playbook:
-
 ```bash
 ansible-playbook ansible/deploy.yml -i ansible/inventory.ini
 ```

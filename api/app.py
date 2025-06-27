@@ -157,9 +157,7 @@ def chat():
             if not user_api_key:
                 return jsonify({"error": "Server misconfiguration: default API key not set."}), 500
         else:
-            user_api_key = os.getenv("OPENAI_API_KEY")
-            if not user_api_key:
-                return jsonify({"error": "No API key or credentials provided."}), 401
+            return jsonify({"error": "No API key or credentials provided."}), 401
 
         session = flow_controller.get_or_create_session(session_id)
         agents = create_agents(user_api_key)

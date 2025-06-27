@@ -32,6 +32,7 @@ export default function ChatInterface() {
   const [tempPassword, setTempPassword] = useState('');
   const [loginError, setLoginError] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
+  const [showBanner, setShowBanner] = useState(true);
   const [conversationState, setConversationState] = useState<ConversationState>({
     sessionId: null,
     currentPhase: 'elenchus',
@@ -283,6 +284,8 @@ export default function ChatInterface() {
             <p className="text-blue-100 mt-2">Engage in philosophical dialogue through the Socratic method</p>
           </div>
           <div className="flex space-x-3">
+ 
+
             <button
               onClick={openSettings}
               className="px-4 py-2 bg-blue-500 hover:bg-blue-400 rounded-lg text-sm font-medium flex items-center space-x-2"
@@ -300,8 +303,25 @@ export default function ChatInterface() {
             >
               Reset Conversation
             </button>
+                       
           </div>
+          
         </div>
+          {showBanner && (
+                <div className="flex items-center bg-red-50 px-4 py-2 rounded-lg space-x-3">
+                  <span className="text-sm text-gray-700">
+                    As a HICSS reviewer, please use the Username and Password (provided in the supplementary document) under the Settings &gt; Username/password tab, or provide an OpenAI token under the Settings &gt; API Key tab.
+                  </span>
+                  <button
+                    onClick={() => setShowBanner(false)}
+                    className="text-red-800 hover:text-red-500"
+                    aria-label="Close banner"
+                  >
+                    ×
+                  </button>
+                </div>
+            )}
+        
         {conversationState.sessionId && (
           <div className="mt-4 p-3 bg-blue-500 bg-opacity-50 rounded-lg">
             <div className="text-sm">
@@ -327,7 +347,7 @@ export default function ChatInterface() {
           <div className="text-center text-gray-500 mt-20">
             <h2 className="text-xl font-semibold mb-4">Welcome to Socratic AI</h2>
             <p className="mb-4">Start a conversation by sharing a thought or a hypothesis.</p>
-            <p className="text-sm text-gray-400 mb-6">Each specialized agent will engage with you sequentially:</p>
+            <p className="text-sm text-gray-400 mb-6">Each specialized agent will engage with you as needed:</p>
             <div className="grid grid-cols-2 gap-4 max-w-2xl mx-auto text-sm">
               <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
                 <div className="font-semibold text-red-800">Elenchus Agent</div>
