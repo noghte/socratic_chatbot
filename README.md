@@ -128,7 +128,23 @@ You should have Ansible installed on your local machine. And create the followin
 - ./ansible/templates/frontend.service.j2
 - ./ansible/templates/nginx.conf.j2
 
-Then run the playbook:
+Copy the files to the server:
+```bash
+rsync -av --exclude='.git' ./socratic_ai/ root@SERVER_ADDRESS:/root/projects/socratic_ai/
+```
+
+On the server, navigate to the project directory:
+```bash
+cd /root/projects/socratic_ai/frontend
+```
+
+And run the following commands to install dependencies and build the frontend:
+```bash
+npm install
+npm run build
+```
+
+Then, on the local machine, run the playbook:
 ```bash
 ansible-playbook ansible/deploy.yml -i ansible/inventory.ini
 ```
