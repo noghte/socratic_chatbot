@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import axios from 'axios';
 import type { AxiosError } from 'axios';
 
@@ -38,6 +39,7 @@ export default function ChatInterface() {
     currentPhase: 'elenchus',
     inDialecticLoop: false
   });
+  const router = useRouter();
 
   useEffect(() => {
     const savedApiKey = localStorage.getItem('openai_api_key');
@@ -55,6 +57,10 @@ export default function ChatInterface() {
     const savedPass = localStorage.getItem('openai_password');
     if (savedPass) {
       setPassword(savedPass);
+    }
+    const savedSession = localStorage.getItem('session_id');
+    if (savedSession) {
+      setConversationState((prev) => ({ ...prev, sessionId: savedSession }));
     }
   }, []);
 
@@ -106,6 +112,7 @@ export default function ChatInterface() {
         currentPhase: response.data.phase,
         inDialecticLoop: response.data.in_dialectic_loop
       });
+      localStorage.setItem('session_id', response.data.session_id);
 
     } catch (error: unknown) {
       console.error('Error sending message:', error);
@@ -296,6 +303,13 @@ export default function ChatInterface() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
               </svg>
               <span>Settings</span>
+            </button>
+            <button
+              onClick={() => router.push('/feedback')}
+              disabled={!conversationState.sessionId}
+              className="px-4 py-2 bg-blue-500 hover:bg-blue-400 rounded-lg text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Feedback
             </button>
             <button
               onClick={resetConversation}

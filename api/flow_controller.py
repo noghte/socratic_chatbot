@@ -17,11 +17,13 @@ class DialogueSession:
         self.user_responses = 0
         self.in_dialectic_loop = False
     
-    def add_interaction(self, user_message: str, agent_response: str, phase: DialoguePhase):
+    def add_interaction(self, user_message: str, agent_response: str, phase: DialoguePhase, move_forward: bool = False):
+        """Record an interaction including whether the user clicked 'Move Forward'."""
         self.history.append({
             "user_message": user_message,
             "agent_response": agent_response,
             "phase": phase.value,
+            "move_forward": move_forward,
             "timestamp": len(self.history)
         })
     

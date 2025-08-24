@@ -9,6 +9,11 @@ from flow_controller import SocraticFlowController, DialoguePhase
 MAIEUTICS_MAX_ITERATIONS = 2
 
 load_dotenv()
+import uuid
+import datetime
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CHATS_DIR = os.path.join(BASE_DIR, "chats")
+os.makedirs(CHATS_DIR, exist_ok=True)
 
 app = Flask(__name__)
 CORS(app)
@@ -27,6 +32,21 @@ def login():
     return jsonify({"message": "Login successful", "username": username}), 200
 
 flow_controller = SocraticFlowController()
+
+def save_chat_session(session):
+    """Persist the full conversation for a session to a JSON file."""
+    # Use a single file per session: create on first save, then overwrite
+    if not hasattr(session, 'filepath'):
+        filename = f"{session.session_id}_{datetime.datetime.utcnow().strftime('%Y%m%d_%H%M%S')}.json"
+        session.filepath = os.path.join(CHATS_DIR, filename)
+    with open(session.filepath, 'w') as f:
+        json.dump({
+            'session_id': session.session_id,
+            'phase': session.phase.value,
+            'in_dialectic_loop': session.in_dialectic_loop,
+            'user_responses': session.user_responses,
+            'history': session.history
+        }, f, indent=2)
 
 def create_agents(api_key=None):
     """Create and return the Socratic agents"""
@@ -138,7 +158,11 @@ def chat():
     try:
         data = request.get_json()
         user_message = data.get("message", "")
-        session_id = data.get("session_id", "default")
+        raw_session_id = data.get("session_id")
+        if not raw_session_id:
+            session_id = str(uuid.uuid4())
+        else:
+            session_id = raw_session_id
         force_advance = data.get("force_advance", False)
         user_api_key = data.get("api_key")
         username = data.get("username")
@@ -228,9 +252,14 @@ def chat():
         )
         result = crew.kickoff()
         response_text = str(result)
-        session.add_interaction(user_message, response_text, current_phase)
+        # Record the turn along with move_forward flag (user 'force advance')
+        session.add_interaction(user_message, response_text, current_phase, move_forward=force_advance)
         session.user_responses += 1
         session.phase = current_phase
+        try:
+            save_chat_session(session)
+        except Exception as e:
+            print(f"Error saving chat session: {e}")
         should_continue = flow_controller.should_continue_dialogue(response_text)
         agent_display_names = {
             DialoguePhase.ELENCHUS: "Elenchus Agent",
@@ -267,6 +296,29 @@ def reset_session():
     except Exception as e:
         print(f"Error in reset_session endpoint: {str(e)}")
         return jsonify({"error": "An error occurred resetting the session", "details": str(e)}), 500
+
+@app.route("/feedback", methods=["POST"])
+def feedback():
+    """Save user feedback into the session's chat JSON file."""
+    try:
+        data = request.get_json() or {}
+        session_id = data.get("session_id")
+        feedback = data.get("feedback")
+        if not session_id or feedback is None:
+            return jsonify({"error": "Missing session_id or feedback"}), 400
+        session = flow_controller.sessions.get(session_id)
+        if not session or not hasattr(session, 'filepath'):
+            return jsonify({"error": "Unknown session or no chat file"}), 404
+        # Load existing chat file and update feedback
+        with open(session.filepath) as f:
+            chat_data = json.load(f)
+        chat_data['feedback'] = feedback
+        with open(session.filepath, 'w') as f:
+            json.dump(chat_data, f, indent=2)
+        return jsonify({"message": "Feedback saved"}), 200
+    except Exception as e:
+        print(f"Error in feedback endpoint: {str(e)}")
+        return jsonify({"error": "An error occurred saving feedback", "details": str(e)}), 500
 
 if __name__ == "__main__":
     openai_api_key = os.getenv("OPENAI_API_KEY")

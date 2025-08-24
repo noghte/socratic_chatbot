@@ -154,6 +154,13 @@ dist
 .cache/
 public
 
+# Do not ignore Next.js public assets under frontend/public
+!frontend/public/
+!frontend/public/**
+
+# Ignore default SVG icons from the Next.js public folder
+frontend/public/*.svg
+
 # Storybook build outputs
 .out
 .storybook-out
@@ -198,6 +205,9 @@ Thumbs.db
 
 # API keys and secrets
 *.key
+
+# Chat session logs
+chats/
 *.pem
 config.ini
 secrets.json
