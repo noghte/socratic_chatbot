@@ -130,8 +130,14 @@ You should have Ansible installed on your local machine. And create the followin
 
 Copy the files to the server:
 ```bash
-rsync -av --exclude='.git' ./socratic_ai/ root@SERVER_ADDRESS:/root/projects/socratic_ai/
+rsync -av \
+  --exclude='.git' \
+  --exclude='node_modules' \
+  ./socratic_ai/ \
+  root@SERVER_ADDRESS:/root/projects/socratic_ai/
 ```
+(You might need to run the following command on the server first: `rm -rf /root/projects/socratic_ai/.vercel/output/functions/frontend`)
+
 
 On the server, navigate to the project directory:
 ```bash
