@@ -106,14 +106,6 @@
       path: "{{ app_dir }}/frontend"
       production: no          # devDeps needed for build
 
-  - name: Verify questions.txt line count on server
-    command: bash -lc "wc -l < {{ app_dir }}/frontend/public/questions.txt"
-    register: questions_wc
-
-  - name: Debug questions count
-    debug:
-      msg: "questions.txt lines: {{ questions_wc.stdout }}"
-
   - name: Build front-end (Next.js)
     command: npm run build
     args:

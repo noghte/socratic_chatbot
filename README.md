@@ -136,7 +136,6 @@ rsync -av \
   ./socratic_ai/ \
   root@SERVER_ADDRESS:/root/projects/socratic_ai/
 ```
-(You might need to run the following command on the server first: `rm -rf /root/projects/socratic_ai/.vercel/output/functions/frontend`)
 
 
 On the server, navigate to the project directory:
@@ -144,10 +143,9 @@ On the server, navigate to the project directory:
 cd /root/projects/socratic_ai/frontend
 ```
 
-And run the following commands to install dependencies and build the frontend:
+And run the following commands to install dependencies:
 ```bash
 npm install
-npm run build
 ```
 
 Then, on the local machine, run the playbook:
