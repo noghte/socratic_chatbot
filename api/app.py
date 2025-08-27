@@ -299,23 +299,38 @@ def reset_session():
 
 @app.route("/feedback", methods=["POST"])
 def feedback():
-    """Save user feedback into the session's chat JSON file."""
     try:
         data = request.get_json() or {}
         session_id = data.get("session_id")
         feedback = data.get("feedback")
         if not session_id or feedback is None:
             return jsonify({"error": "Missing session_id or feedback"}), 400
+
+        # Prefer existing session file if present
         session = flow_controller.sessions.get(session_id)
-        if not session or not hasattr(session, 'filepath'):
-            return jsonify({"error": "Unknown session or no chat file"}), 404
-        # Load existing chat file and update feedback
-        with open(session.filepath) as f:
+        if session and hasattr(session, "filepath"):
+            path = session.filepath
+        else:
+            # Fall back to a deterministic path even without a live session
+            path = os.path.join(CHATS_DIR, f"{session_id}.json")
+            if not os.path.exists(path):
+                with open(path, "w") as f:
+                    json.dump({
+                        "session_id": session_id,
+                        "phase": None,
+                        "in_dialectic_loop": False,
+                        "user_responses": 0,
+                        "history": []
+                    }, f, indent=2)
+
+        # Update feedback
+        with open(path) as f:
             chat_data = json.load(f)
-        chat_data['feedback'] = feedback
-        with open(session.filepath, 'w') as f:
+        chat_data["feedback"] = feedback
+        with open(path, "w") as f:
             json.dump(chat_data, f, indent=2)
         return jsonify({"message": "Feedback saved"}), 200
+
     except Exception as e:
         print(f"Error in feedback endpoint: {str(e)}")
         return jsonify({"error": "An error occurred saving feedback", "details": str(e)}), 500
@@ -327,4 +342,4 @@ if __name__ == "__main__":
     else:
         print("Default OpenAI API key loaded from environment.")
     print("Starting Flask server on port 5001...")
-    app.run(host="0.0.0.0", port=5001, debug=True)
+    app.run(host="0.0.0.0", port=5001, debug=False)

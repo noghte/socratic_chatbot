@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import axios from 'axios';
 import type { AxiosError } from 'axios';
 
+type Phase = 'elenchus' | 'maieutics' | 'aporia' | 'dialectic';
+
 interface Message {
   id: string;
   content: string;
@@ -15,7 +17,7 @@ interface Message {
 
 interface ConversationState {
   sessionId: string | null;
-  currentPhase: string;
+  currentPhase: Phase | null;
   inDialecticLoop: boolean;
 }
 
@@ -59,7 +61,7 @@ export default function ChatInterface() {
       setPassword(savedPass);
     }
     const savedSession = localStorage.getItem('session_id');
-    if (savedSession) {
+    if (savedSession && savedSession !== 'null' && savedSession !== 'undefined') {
       setConversationState((prev) => ({ ...prev, sessionId: savedSession }));
     }
   }, []);
@@ -106,13 +108,18 @@ export default function ChatInterface() {
 
       setMessages(prev => [...prev, assistantMessage]);
       
-      // Update conversation state
+      // Update conversation state (guard against null/undefined phase)
+      const nextPhase: Phase =
+        typeof response.data?.phase === 'string' && response.data.phase.length
+          ? (response.data.phase as Phase)
+          : 'elenchus';
+
       setConversationState({
-        sessionId: response.data.session_id,
-        currentPhase: response.data.phase,
-        inDialecticLoop: response.data.in_dialectic_loop
+        sessionId: response.data?.session_id ?? null,
+        currentPhase: nextPhase,
+        inDialecticLoop: Boolean(response.data?.in_dialectic_loop),
       });
-      localStorage.setItem('session_id', response.data.session_id);
+      localStorage.setItem('session_id', String(response.data?.session_id ?? ''));
 
     } catch (error: unknown) {
       console.error('Error sending message:', error);
@@ -256,17 +263,18 @@ export default function ChatInterface() {
   };
 
   const getProgressBarInfo = () => {
-    const phases = ['elenchus', 'maieutics', 'aporia', 'dialectic'];
-    const currentIndex = phases.indexOf(conversationState.currentPhase);
-    
+    const phases: Phase[] = ['elenchus', 'maieutics', 'aporia', 'dialectic'];
+    const phase = conversationState.currentPhase ?? 'elenchus';
+    const currentIndex = Math.max(0, phases.indexOf(phase));
+
     return {
-      phases: phases.map((phase, index) => ({
-        name: phase.charAt(0).toUpperCase() + phase.slice(1),
+      phases: phases.map((p, index) => ({
+        name: p.charAt(0).toUpperCase() + p.slice(1),
         completed: index < currentIndex || (index === currentIndex && conversationState.sessionId),
         current: index === currentIndex,
-        isLoop: phase === 'dialectic' && conversationState.inDialecticLoop
+        isLoop: p === 'dialectic' && conversationState.inDialecticLoop,
       })),
-      progress: conversationState.inDialecticLoop ? 100 : ((currentIndex + 1) / phases.length) * 100
+      progress: conversationState.inDialecticLoop ? 100 : ((currentIndex + 1) / phases.length) * 100,
     };
   };
 
@@ -274,10 +282,12 @@ export default function ChatInterface() {
     if (conversationState.inDialecticLoop) {
       return 'In Dialectic Loop';
     }
-    const phases = ['elenchus', 'maieutics', 'aporia', 'dialectic'];
-    const currentIndex = phases.indexOf(conversationState.currentPhase);
-    if (currentIndex < phases.length - 1) {
-      return `Next: ${phases[currentIndex + 1].charAt(0).toUpperCase() + phases[currentIndex + 1].slice(1)}`;
+    const phases: Phase[] = ['elenchus', 'maieutics', 'aporia', 'dialectic'];
+    const phase = conversationState.currentPhase ?? 'elenchus';
+    const idx = phases.indexOf(phase);
+    if (idx >= 0 && idx < phases.length - 1) {
+      const next = phases[idx + 1];
+      return `Next: ${next.charAt(0).toUpperCase() + next.slice(1)}`;
     }
     return 'Approaching Dialectic';
   };
@@ -339,7 +349,14 @@ export default function ChatInterface() {
         {conversationState.sessionId && (
           <div className="mt-4 p-3 bg-blue-500 bg-opacity-50 rounded-lg">
             <div className="text-sm">
-              <div>Current Phase: <span className="font-semibold">{conversationState.currentPhase.charAt(0).toUpperCase() + conversationState.currentPhase.slice(1)} Agent</span></div>
+              <div>
+                Current Phase:{' '}
+                <span className="font-semibold">
+                  {((conversationState.currentPhase ?? 'elenchus').charAt(0).toUpperCase() +
+                    (conversationState.currentPhase ?? 'elenchus').slice(1))}{' '}
+                  Agent
+                </span>
+              </div>
               <div>Status: <span className="font-semibold">{getNextPhaseText()}</span></div>
               {authMethod === 'apiKey' && apiKey && (
                 <div className="mt-1">

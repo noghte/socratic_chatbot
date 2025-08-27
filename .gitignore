@@ -253,3 +253,5 @@ models/
 app.log
 error.log
 debug.log
+
+README_private.md
