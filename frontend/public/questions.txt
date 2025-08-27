@@ -1,5 +1,10 @@
-I found the chatbot's questions clear and understandable.
-The chatbot helped me gain new insights.
-I felt engaged throughout the conversation.
-The pace of the dialogue was appropriate.
-Overall, I am satisfied with the Socratic AI experience.
+1. I found the interaction with the AI engaging and thought-provoking.
+2. The AI’s questions encouraged me to reflect more deeply on my own thinking.
+3. I felt motivated to continue the dialogue and explore further.
+4. The interaction helped me clarify or refine my understanding of the topic I chose.
+5. The AI guided me to consider perspectives or ideas I hadn’t thought of before.
+6. The dialogue encouraged critical thinking rather than just providing answers.
+7. The AI asked me follow-up questions that challenged my assumptions or made me think more carefully.
+8. The sequence of dialogue helped me reach new insights.
+9. While helpful, I felt I needed to think carefully and not just accept the AI’s answers at face value.
+10. The tool was easy to use and the interface supported the interaction effectively.

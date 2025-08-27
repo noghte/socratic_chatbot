@@ -12,14 +12,15 @@ export default function FeedbackPage() {
   const sessionId = typeof window !== 'undefined' ? localStorage.getItem('session_id') : null;
 
   useEffect(() => {
-    fetch('/questions.txt')
+    const url = `/questions.txt?v=${Date.now()}`;
+    fetch(url, { cache: 'no-store' })
       .then((res) => res.text())
       .then((text) => {
         const qs = text
-          .split('\n')
+          .split(/\r?\n/)
           .map((line) => line.trim())
-          .filter((line) => line)
-          .slice(0, 5);
+          .filter((line) => line);
+        console.debug('questions.txt loaded', { count: qs.length, qs });
         setQuestions(qs);
         setAnswers(Array(qs.length).fill(3));
       });
@@ -57,6 +58,10 @@ export default function FeedbackPage() {
         <p className="text-red-600">No session detected. Please start a conversation first.</p>
       )}
       {sessionId && (
+        <div>
+        <p className="mb-4">
+          Please rate each statement on a scale from 1 to 5, where 1 means Strongly Disagree, and 5 means Strongly Agree.
+        </p>
         <form className="space-y-6">
           {questions.map((q, idx) => (
             <div key={idx} className="">
@@ -87,6 +92,7 @@ export default function FeedbackPage() {
             {loading ? 'Saving...' : 'Save'}
           </button>
         </form>
+        </div>
       )}
     </div>
   );
