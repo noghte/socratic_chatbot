@@ -1,0 +1,41 @@
+sequenceDiagram
+    participant User
+    participant Triage as Triage Agent
+    participant Elenchus as Elenchus Agent
+    participant Maieutics as Maieutics Agent
+    participant Aporia as Aporia Agent
+    participant Dialectic as Dialectic Agent
+
+    %% Entry (first turn is always Elenchus)
+    User ->> Elenchus: Initial statement
+    Elenchus ->> User: Probe key assumptions
+
+    loop Dialogue turns
+        User ->> Triage: New response optional force advance
+
+        alt conclude
+            Triage ->> User: Summary and end
+        else force advance
+            Triage ->> Dialectic: Step sequence Elenchus to Aporia to Dialectic then stay
+            Dialectic ->> User: Synthesize and follow up
+        else normal routing
+            Triage ->> Triage: Decide next phase
+            alt elenchus
+                Triage ->> Elenchus: Dispatch
+                Elenchus ->> User: Probe
+            else aporia
+                Triage ->> Aporia: Dispatch
+                Aporia ->> User: Present contradiction
+            else maieutics
+                Triage ->> Maieutics: Dispatch
+                Maieutics ->> User: Analogy and question
+                opt maieutics max reached
+                    Triage ->> Dialectic: Enter synthesis loop
+                    Dialectic ->> User: Synthesize and follow up
+                end
+            else dialectic
+                Triage ->> Dialectic: Dispatch
+                Dialectic ->> User: Synthesize and follow up
+            end
+        end
+    end

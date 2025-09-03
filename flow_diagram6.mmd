@@ -1,0 +1,53 @@
+sequenceDiagram
+    participant User
+    participant TriageAgent as Triage Agent
+    participant ElenchusAgent as Elenchus Agent
+    participant MaieuticsAgent as Maieutics Agent
+    participant AporiaAgent as Aporia Agent
+    participant DialecticAgent as Dialectic Agent
+
+    %% Initial user input goes directly to Elenchus Agent
+    User ->> ElenchusAgent: Initial statement or question
+    ElenchusAgent ->> User: Probe assumptions; suggest conclusion if complete
+
+    loop Dialogue turn
+        User ->> TriageAgent: New response (move_forward flag indicates force advance?)
+
+        alt force advance
+            Note right of TriageAgent: Bypass triage prompt and use deterministic mapping
+            TriageAgent ->> TriageAgent: determine_next_phase(force_advance=true)
+        else normal triage decision
+            Note right of TriageAgent: Invoke get_triage_prompt and parse JSON next_phase or action
+            TriageAgent ->> TriageAgent: get_triage_prompt
+        end
+
+        alt action == "conclude"
+            TriageAgent ->> User: Provide summary and end conversation
+            break
+        end
+
+        alt next_phase == "elenchus"
+            TriageAgent ->> ElenchusAgent: Dispatch to Elenchus phase
+            ElenchusAgent ->> User: Probe key assumption(s)
+
+        else next_phase == "maieutics"
+            TriageAgent ->> MaieuticsAgent: Dispatch to Maieutics phase
+            MaieuticsAgent ->> User: Offer analogy or hint
+
+            alt maieutics_count >= MAX_ITERATIONS
+                Note left of TriageAgent: Max Maieutics reached, force Dialectic next
+                TriageAgent ->> DialecticAgent: Dispatch to Dialectic phase
+                DialecticAgent ->> User: Synthesize insight and ask follow-up
+            end
+
+        else next_phase == "aporia"
+            TriageAgent ->> AporiaAgent: Dispatch to Aporia phase
+            AporiaAgent ->> User: Present contradiction or paradox
+
+        else next_phase == "dialectic"
+            TriageAgent ->> DialecticAgent: Dispatch to Dialectic phase
+            DialecticAgent ->> User: Synthesize insight and ask follow-up
+        end
+    end
+
+    %% Conversation ends when TriageAgent returns action "conclude"
